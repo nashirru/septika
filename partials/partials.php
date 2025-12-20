@@ -1,9 +1,12 @@
 <?php
 // partials/partials.php
 
+/* ==========================
+   LAYOUT USER (NAVBAR)
+   ========================== */
 function renderHeader($title = '') {
     $siteName = function_exists('getSetting') ? (getSetting('site_logo_text') ?: 'Souvenir.') : 'Souvenir.';
-    $fullSiteName = function_exists('getSetting') ? getSetting('site_name') : 'Souvenir Aesthetic';
+    $fullSiteName = function_exists('getSetting') ? getSetting('site_name') : 'Septika';
     $pageTitle = $title ? $title . ' - ' . $fullSiteName : $fullSiteName;
 ?>
 <!DOCTYPE html>
@@ -13,167 +16,116 @@ function renderHeader($title = '') {
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title><?= $pageTitle ?></title>
     <?php include __DIR__ . '/../assets/assets.php'; ?>
-    
-    <!-- Toast Animation Style -->
     <style>
-        @keyframes slideInRight {
-            from { transform: translateX(100%); opacity: 0; }
-            to { transform: translateX(0); opacity: 1; }
-        }
-        @keyframes fadeOut {
-            from { opacity: 1; }
-            to { opacity: 0; }
-        }
+        /* Toast Animation */
+        @keyframes slideInRight { from { transform: translateX(100%); opacity: 0; } to { transform: translateX(0); opacity: 1; } }
+        @keyframes fadeOut { from { opacity: 1; } to { opacity: 0; } }
         .toast-enter { animation: slideInRight 0.3s ease-out forwards; }
         .toast-exit { animation: fadeOut 0.3s ease-out forwards; }
     </style>
 </head>
 <body class="flex flex-col min-h-screen bg-pink-50 font-sans">
-
-    <!-- Toast Container (Fixed) -->
     <div id="toast-container" class="fixed top-24 right-4 z-[60] space-y-4"></div>
-
-    <!-- Navbar -->
-    <nav class="bg-white/80 backdrop-blur-md fixed w-full z-50 border-b border-pink-200 transition-all duration-300">
+    
+    <!-- Navbar User Biasa -->
+    <nav class="bg-white/80 backdrop-blur-md fixed w-full z-50 border-b border-pink-100 transition-all duration-300 shadow-sm">
         <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
             <div class="flex justify-between h-20 items-center">
-                
-                <!-- Logo -->
                 <div class="flex-shrink-0 flex items-center">
                     <a href="<?= BASE_URL ?>" class="font-serif text-2xl font-bold text-primary tracking-wide hover:opacity-80 transition">
                         <?= $siteName ?>
                     </a>
                 </div>
-
-                <!-- Desktop Menu -->
                 <div class="hidden md:flex space-x-8 items-center">
-                    <?php if(function_exists('isAdmin') && isAdmin()): ?>
-                        <a href="<?= BASE_URL ?>/admin" class="text-primary font-bold">Dashboard</a>
-                        <a href="<?= BASE_URL ?>/admin-products" class="text-gray-600 hover:text-primary transition">Produk</a>
-                        <a href="<?= BASE_URL ?>/admin-settings" class="text-gray-600 hover:text-primary transition">Pengaturan</a>
-                    <?php else: ?>
-                        <a href="<?= BASE_URL ?>" class="text-gray-600 hover:text-primary font-medium transition">Home</a>
-                        <a href="<?= BASE_URL ?>/products" class="text-gray-600 hover:text-primary font-medium transition">Katalog</a>
-                        <a href="<?= BASE_URL ?>/about" class="text-gray-600 hover:text-primary font-medium transition">About Us</a>
+                    <a href="<?= BASE_URL ?>" class="text-gray-600 hover:text-primary font-medium transition">Home</a>
+                    <a href="<?= BASE_URL ?>/products" class="text-gray-600 hover:text-primary font-medium transition">Katalog</a>
+                    <!-- Menu About Us Ditambahkan Disini -->
+                    <a href="<?= BASE_URL ?>/about" class="text-gray-600 hover:text-primary font-medium transition">About Us</a>
+                    
+                    <?php if(isset($_SESSION['user'])): ?>
+                        <a href="<?= BASE_URL ?>/profile" class="text-gray-600 hover:text-primary font-medium transition">Profil Saya</a>
                     <?php endif; ?>
                 </div>
-
-                <!-- Right Icons -->
                 <div class="flex items-center space-x-4">
-                    
-                    <!-- Cart Icon -->
                     <a href="<?= BASE_URL ?>/cart" class="relative p-2 text-gray-600 hover:text-primary transition group">
-                        <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6 transform group-hover:scale-110 transition" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M16 11V7a4 4 0 00-8 0v4M5 9h14l1 12H4L5 9z" />
-                        </svg>
-                        
-                        <!-- Cart Badge dengan ID agar bisa diupdate JS -->
-                        <span id="cart-badge" class="<?= (function_exists('getCartCount') && getCartCount() > 0) ? '' : 'hidden' ?> absolute top-0 right-0 inline-flex items-center justify-center px-2 py-1 text-xs font-bold leading-none text-white transform translate-x-1/4 -translate-y-1/4 bg-primary rounded-full shadow-sm transition-all duration-300">
+                        <i class="fas fa-shopping-cart text-xl"></i>
+                        <span id="cart-badge" class="<?= (function_exists('getCartCount') && getCartCount() > 0) ? '' : 'hidden' ?> absolute top-0 right-0 inline-flex items-center justify-center px-1.5 py-0.5 text-[10px] font-bold leading-none text-white transform translate-x-1/4 -translate-y-1/4 bg-primary rounded-full shadow-sm">
                             <?= function_exists('getCartCount') ? getCartCount() : 0 ?>
                         </span>
                     </a>
-
-                    <!-- User Icon -->
-                    <a href="<?= (function_exists('isAdmin') && isAdmin()) ? BASE_URL.'/admin' : BASE_URL.'/login' ?>" class="relative p-2 text-gray-600 hover:text-primary transition transform hover:scale-110">
-                        <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
-                        </svg>
-                    </a>
-
-                    <?php if(function_exists('isAdmin') && isAdmin()): ?>
-                        <a href="<?= BASE_URL ?>/logout" class="text-xs text-red-500 font-medium ml-2 hover:text-red-700 transition border border-red-200 px-3 py-1 rounded-full">Logout</a>
+                    <?php if(isset($_SESSION['user'])): ?>
+                        <a href="<?= BASE_URL ?>/logout" class="text-xs text-red-500 font-bold ml-2 border border-red-200 px-4 py-2 rounded-full hover:bg-red-50 transition flex items-center gap-2">
+                            Logout <i class="fas fa-sign-out-alt"></i>
+                        </a>
+                    <?php else: ?>
+                        <a href="<?= BASE_URL ?>/login" class="text-sm font-bold bg-primary text-white px-5 py-2 rounded-full hover:bg-pink-700 transition shadow-lg shadow-pink-200">
+                            Login <i class="fas fa-sign-in-alt ml-1"></i>
+                        </a>
                     <?php endif; ?>
-
                 </div>
             </div>
         </div>
     </nav>
-    
-    <!-- Main Content -->
     <main class="flex-grow pt-24 pb-12">
-        <?php 
-        if (function_exists('getFlash')):
-            $flash = getFlash();
-            if ($flash): ?>
-                <div class="max-w-7xl mx-auto px-4 mt-4 animate-fade-in-down">
-                    <div class="p-4 rounded-xl border <?= $flash['type'] == 'success' ? 'bg-green-50 border-green-200 text-green-700' : 'bg-red-50 border-red-200 text-red-700' ?> mb-6 text-center shadow-sm flex items-center justify-center gap-2">
-                        <span><?= $flash['type'] == 'success' ? '✅' : '⚠️' ?></span>
-                        <?= $flash['msg'] ?>
-                    </div>
-                </div>
-            <?php endif; 
-        endif;
-        ?>
+    <!-- Flash Message Logic User -->
+    <?php if (function_exists('getFlash') && ($flash = getFlash())): ?>
+        <div class="max-w-7xl mx-auto px-4 mt-4 animate-fade-in-down">
+            <div class="p-4 rounded-xl border <?= $flash['type'] == 'success' ? 'bg-green-50 border-green-200 text-green-700' : 'bg-red-50 border-red-200 text-red-700' ?> text-center shadow-sm font-medium flex items-center justify-center gap-2">
+                <i class="fas <?= $flash['type'] == 'success' ? 'fa-check-circle' : 'fa-exclamation-circle' ?>"></i>
+                <?= $flash['msg'] ?>
+            </div>
+        </div>
+    <?php endif; ?>
 <?php
 }
 
 function renderFooter() {
-    $email = function_exists('getSetting') ? getSetting('contact_email') : 'contact@septika.com';
-    $phone = function_exists('getSetting') ? getSetting('contact_phone') : '08123456789';
     $siteName = function_exists('getSetting') ? getSetting('site_name') : 'Septika';
-    $address = function_exists('getSetting') ? getSetting('address') : 'Indonesia';
 ?>
     </main>
-
-    <!-- Footer -->
-    <footer class="bg-white border-t border-pink-200 mt-auto relative z-10">
-        <div class="max-w-7xl mx-auto py-12 px-4 sm:px-6 lg:px-8">
-            <div class="grid grid-cols-1 md:grid-cols-3 gap-10 text-center md:text-left">
+    <footer class="bg-white border-t border-pink-100 mt-auto relative z-10">
+        <div class="max-w-7xl mx-auto py-10 px-4">
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-8 mb-8 text-center md:text-left">
                 <div>
-                    <h3 class="font-serif text-2xl font-bold text-primary mb-4">Septika.</h3>
-                    <p class="text-gray-500 text-sm leading-relaxed"><?= function_exists('getSetting') ? getSetting('site_tagline') : 'Kenangan indah di setiap momen.' ?></p>
+                    <h3 class="font-serif text-xl font-bold text-primary mb-2"><?= $siteName ?></h3>
+                    <p class="text-sm text-gray-500">Menyediakan souvenir aesthetic terbaik untuk momen spesial Anda.</p>
                 </div>
                 <div>
-                    <h4 class="font-bold text-gray-800 mb-6 uppercase text-xs tracking-wider">Navigasi</h4>
-                    <ul class="space-y-3 text-sm text-gray-500">
-                        <li><a href="<?= BASE_URL ?>/products" class="hover:text-primary transition">Katalog Produk</a></li>
-                        <li><a href="<?= BASE_URL ?>/cart" class="hover:text-primary transition">Keranjang Belanja</a></li>
-                        <li><a href="<?= BASE_URL ?>/about" class="hover:text-primary transition">Tentang Kami</a></li>
-                    </ul>
+                    <h4 class="font-bold text-gray-800 mb-3">Links</h4>
+                    <div class="flex flex-col gap-2 text-sm text-gray-500">
+                        <a href="<?= BASE_URL ?>/products" class="hover:text-primary"><i class="fas fa-angle-right"></i> Katalog</a>
+                        <a href="<?= BASE_URL ?>/about" class="hover:text-primary"><i class="fas fa-angle-right"></i> About Us</a>
+                    </div>
                 </div>
                 <div>
-                    <h4 class="font-bold text-gray-800 mb-6 uppercase text-xs tracking-wider">Kontak</h4>
-                    <div class="space-y-3 text-gray-500 text-sm">
-                        <p>📧 <?= $email ?></p>
-                        <p>📱 <?= $phone ?></p>
-                        <p>📍 <?= $address ?></p>
+                    <h4 class="font-bold text-gray-800 mb-3">Social</h4>
+                    <div class="flex gap-4 justify-center md:justify-start">
+                        <a href="#" class="w-8 h-8 rounded-full bg-pink-100 flex items-center justify-center text-primary hover:bg-primary hover:text-white transition"><i class="fab fa-instagram"></i></a>
+                        <a href="#" class="w-8 h-8 rounded-full bg-pink-100 flex items-center justify-center text-primary hover:bg-primary hover:text-white transition"><i class="fab fa-whatsapp"></i></a>
+                        <a href="#" class="w-8 h-8 rounded-full bg-pink-100 flex items-center justify-center text-primary hover:bg-primary hover:text-white transition"><i class="fab fa-tiktok"></i></a>
                     </div>
                 </div>
             </div>
-            <div class="mt-12 border-t border-gray-100 pt-8 text-center">
-                <p class="text-xs text-gray-400">&copy; <?= date('Y') ?> <?= $siteName ?>. All rights reserved.</p>
+            <div class="border-t border-gray-100 pt-6 text-center">
+                <p class="text-xs text-gray-400">&copy; <?= date('Y') ?> <?= $siteName ?>. Made with <i class="fas fa-heart text-pink-400"></i></p>
             </div>
         </div>
     </footer>
-    
-    <!-- Generic Toast Script -->
     <script>
         function showToast(message, type = 'success') {
             const container = document.getElementById('toast-container');
             const toast = document.createElement('div');
+            const iconClass = type === 'success' ? 'fa-check-circle text-green-500' : 'fa-times-circle text-red-500';
+            const bgClass = type === 'success' ? 'bg-green-50 border-green-100' : 'bg-red-50 border-red-100';
             
-            // Icon based on type
-            const icon = type === 'success' ? 
-                '<svg class="w-6 h-6 text-green-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"></path></svg>' :
-                '<svg class="w-6 h-6 text-red-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>';
-            
-            const bgColor = 'bg-white';
-            const borderColor = type === 'success' ? 'border-green-100' : 'border-red-100';
-
-            toast.className = `flex items-center w-full max-w-xs p-4 mb-4 text-gray-500 ${bgColor} rounded-xl shadow-lg border ${borderColor} toast-enter`;
+            toast.className = `flex items-center w-full max-w-xs p-4 mb-4 text-gray-500 bg-white rounded-xl shadow-xl border ${bgClass} toast-enter`;
             toast.innerHTML = `
-                <div class="inline-flex items-center justify-center flex-shrink-0 w-8 h-8 rounded-lg ${type === 'success' ? 'bg-green-100' : 'bg-red-100'}">
-                    ${icon}
+                <div class="text-xl mr-3">
+                    <i class="fas ${iconClass}"></i>
                 </div>
-                <div class="ml-3 text-sm font-medium text-gray-700">${message}</div>
-                <button type="button" class="ml-auto -mx-1.5 -my-1.5 bg-white text-gray-400 hover:text-gray-900 rounded-lg focus:ring-2 focus:ring-gray-300 p-1.5 hover:bg-gray-100 inline-flex h-8 w-8" onclick="this.parentElement.remove()">
-                    <svg class="w-5 h-5" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M4.293 4.293a1 1 0 011.414 0L10 8.586l4.293-4.293a1 1 0 111.414 1.414L11.414 10l4.293 4.293a1 1 0 01-1.414 1.414L10 11.414l-4.293 4.293a1 1 0 01-1.414-1.414L8.586 10 4.293 5.707a1 1 0 010-1.414z" clip-rule="evenodd"></path></svg>
-                </button>
+                <div class="text-sm font-medium text-gray-700">${message}</div>
             `;
-
             container.appendChild(toast);
-
-            // Auto remove after 3s
             setTimeout(() => {
                 toast.classList.remove('toast-enter');
                 toast.classList.add('toast-exit');
@@ -181,6 +133,115 @@ function renderFooter() {
             }, 3000);
         }
     </script>
+</body>
+</html>
+<?php
+}
+
+/* ==========================
+   LAYOUT ADMIN (SIDEBAR)
+   ========================== */
+function renderAdminSidebar($title = '', $activePage = 'dashboard') {
+    $siteName = function_exists('getSetting') ? (getSetting('site_logo_text') ?: 'Septika Admin') : 'Septika Admin';
+?>
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title><?= $title ?> - Admin Panel</title>
+    <?php include __DIR__ . '/../assets/assets.php'; ?>
+</head>
+<body class="bg-gray-50 font-sans text-gray-800">
+
+    <div class="flex h-screen overflow-hidden">
+        
+        <!-- SIDEBAR -->
+        <aside class="w-64 bg-gray-900 text-white flex-shrink-0 flex flex-col transition-all duration-300">
+            <!-- Logo Area -->
+            <div class="h-20 flex items-center justify-center border-b border-gray-800">
+                <a href="<?= BASE_URL ?>/admin" class="font-serif text-xl font-bold tracking-wider text-white hover:text-pink-400 flex items-center gap-2">
+                    <i class="fas fa-crown text-pink-500"></i> <?= $siteName ?>
+                </a>
+            </div>
+
+            <!-- Menu Items -->
+            <div class="flex-1 overflow-y-auto py-6 px-4 space-y-2">
+                
+                <p class="px-4 text-[10px] font-bold text-gray-500 uppercase tracking-widest mb-2">Main Menu</p>
+                
+                <a href="<?= BASE_URL ?>/admin" class="flex items-center gap-3 px-4 py-3 rounded-xl transition-all <?= $activePage == 'dashboard' ? 'bg-primary text-white shadow-lg shadow-pink-900/50' : 'text-gray-400 hover:bg-gray-800 hover:text-white' ?>">
+                    <i class="fas fa-tachometer-alt w-5 text-center"></i>
+                    <span class="font-medium text-sm">Dashboard</span>
+                </a>
+
+                <a href="<?= BASE_URL ?>/admin-orders" class="flex items-center gap-3 px-4 py-3 rounded-xl transition-all <?= $activePage == 'orders' ? 'bg-primary text-white shadow-lg shadow-pink-900/50' : 'text-gray-400 hover:bg-gray-800 hover:text-white' ?>">
+                    <i class="fas fa-shopping-bag w-5 text-center"></i>
+                    <span class="font-medium text-sm">Pesanan</span>
+                </a>
+
+                <a href="<?= BASE_URL ?>/admin-products" class="flex items-center gap-3 px-4 py-3 rounded-xl transition-all <?= $activePage == 'products' ? 'bg-primary text-white shadow-lg shadow-pink-900/50' : 'text-gray-400 hover:bg-gray-800 hover:text-white' ?>">
+                    <i class="fas fa-box-open w-5 text-center"></i>
+                    <span class="font-medium text-sm">Produk</span>
+                </a>
+
+                <p class="px-4 text-[10px] font-bold text-gray-500 uppercase tracking-widest mb-2 mt-6">System</p>
+
+                <a href="<?= BASE_URL ?>/admin-settings" class="flex items-center gap-3 px-4 py-3 rounded-xl transition-all <?= $activePage == 'settings' ? 'bg-primary text-white shadow-lg shadow-pink-900/50' : 'text-gray-400 hover:bg-gray-800 hover:text-white' ?>">
+                    <i class="fas fa-cog w-5 text-center"></i>
+                    <span class="font-medium text-sm">Pengaturan</span>
+                </a>
+                
+                <a href="<?= BASE_URL ?>" target="_blank" class="flex items-center gap-3 px-4 py-3 rounded-xl text-gray-400 hover:bg-gray-800 hover:text-white transition-all">
+                    <i class="fas fa-external-link-alt w-5 text-center"></i>
+                    <span class="font-medium text-sm">Lihat Website</span>
+                </a>
+            </div>
+
+            <!-- Footer Sidebar -->
+            <div class="p-4 border-t border-gray-800">
+                <a href="<?= BASE_URL ?>/logout" class="flex items-center justify-center gap-2 px-4 py-3 rounded-xl bg-gray-800 text-red-400 hover:bg-red-600 hover:text-white transition-all group shadow-inner">
+                    <i class="fas fa-sign-out-alt group-hover:rotate-180 transition-transform"></i>
+                    <span class="font-bold text-sm">Logout</span>
+                </a>
+            </div>
+        </aside>
+
+        <!-- MAIN CONTENT -->
+        <main class="flex-1 overflow-x-hidden overflow-y-auto bg-gray-50 p-8">
+            <!-- Top Bar Admin -->
+            <div class="flex justify-between items-center mb-8 bg-white p-4 rounded-2xl shadow-sm border border-gray-100">
+                <div>
+                    <h2 class="text-xl font-bold text-gray-800 flex items-center gap-2">
+                        <?= $title ?>
+                    </h2>
+                    <p class="text-xs text-gray-500">Administrator Panel</p>
+                </div>
+                <div class="flex items-center gap-3">
+                    <div class="w-10 h-10 rounded-full bg-pink-100 flex items-center justify-center text-primary font-bold shadow-sm">
+                        <i class="fas fa-user-shield"></i>
+                    </div>
+                    <div class="text-sm">
+                        <p class="font-bold text-gray-700">Admin</p>
+                        <p class="text-xs text-green-500 flex items-center gap-1"><i class="fas fa-circle text-[8px]"></i> Online</p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Flash Message Logic Admin -->
+            <?php if (function_exists('getFlash') && ($flash = getFlash())): ?>
+                <div class="mb-6 p-4 rounded-xl border <?= $flash['type'] == 'success' ? 'bg-green-50 border-green-200 text-green-700' : 'bg-red-50 border-red-200 text-red-700' ?> flex items-center gap-3 shadow-sm font-medium">
+                    <i class="fas <?= $flash['type'] == 'success' ? 'fa-check-circle' : 'fa-exclamation-triangle' ?>"></i>
+                    <?= $flash['msg'] ?>
+                </div>
+            <?php endif; ?>
+<?php
+}
+
+function renderAdminFooter() {
+?>
+        </main>
+    </div> <!-- End Flex Container -->
 </body>
 </html>
 <?php

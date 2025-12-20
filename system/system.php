@@ -24,9 +24,12 @@ class System {
             case 'products': return 'pages/products/products.php';
             case 'cart': return 'pages/cart/cart.php';
             case 'about': return 'pages/about/about.php';
-            
-            // ACTION ROUTE (Diubah dari 'upload' ke 'cart-add' untuk hindari konflik folder)
             case 'cart-add': return 'upload/upload.php';
+            
+            // User Features
+            case 'checkout': return 'pages/checkout/checkout.php';
+            case 'my-orders': return 'pages/my-orders/my-orders.php'; // Masih ada jika mau akses langsung
+            case 'profile': return 'pages/profile/profile.php'; // NEW PROFILE PAGE
             
             // Auth Routes
             case 'login': return 'login/login.php';
@@ -37,6 +40,7 @@ class System {
             case 'admin': return 'admin/dashboard.php';
             case 'admin-products': return 'admin/products/products.php';
             case 'admin-settings': return 'admin/settings/settings.php';
+            case 'admin-orders': return 'admin/orders/orders.php';
 
             default: return 'pages/home/home.php';
         }
