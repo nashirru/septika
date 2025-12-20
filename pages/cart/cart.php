@@ -1,13 +1,17 @@
 <?php
 // pages/cart/cart.php
-renderHeader('Keranjang Belanja');
 
-// Handle Delete logic jika ada di URL
+// --- LOGIC HANDLER (WAJIB DI ATAS) ---
+// Kita taruh logika hapus di sini sebelum renderHeader()
+// Supaya saat redirect, belum ada HTML yang terkirim
 if (isset($_GET['action']) && $_GET['action'] == 'remove' && isset($_GET['id'])) {
     removeFromCart($_GET['id']);
     setFlash("Item dihapus dari keranjang.", "success");
     redirect('/cart');
 }
+
+// --- RENDER VIEW ---
+renderHeader('Keranjang Belanja');
 
 $cartItems = $_SESSION['cart'] ?? [];
 $total = getCartTotal();
@@ -62,6 +66,7 @@ $total = getCartTotal();
 
                         <!-- Actions -->
                         <div class="flex flex-col items-end justify-between h-24">
+                            <!-- Link Hapus -->
                             <a href="<?= BASE_URL ?>/cart?action=remove&id=<?= $cartId ?>" class="text-gray-400 hover:text-red-500 text-sm" onclick="return confirm('Hapus item ini?')">
                                 Hapus
                             </a>
@@ -80,6 +85,7 @@ $total = getCartTotal();
                     <h3 class="font-serif font-bold text-xl mb-4 text-gray-900">Ringkasan</h3>
                     <div class="flex justify-between mb-2 text-gray-600">
                         <span>Total Item</span>
+                        <!-- Menggunakan getCartCount() yang menghitung jenis item -->
                         <span><?= getCartCount() ?> pcs</span>
                     </div>
                     <div class="border-t border-dashed border-gray-200 my-4"></div>

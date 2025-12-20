@@ -1,61 +1,78 @@
 <?php
 // upload/upload.php
 
-// Karena file ini memproses form POST, kita perlu include core systems manual jika diakses langsung via form action
+// Mulai Output Buffering untuk menangkap whitespace/error tak terduga
+ob_start();
+
+// Load Config & Systems
+// Gunakan require_once agar aman jika file ini di-include dari index.php
 require_once __DIR__ . '/../config/config.php';
 require_once __DIR__ . '/../system/system.php';
 require_once __DIR__ . '/../functions/functions.php';
 
+// Deteksi AJAX
+$isAjax = !empty($_SERVER['HTTP_X_REQUESTED_WITH']) && strtolower($_SERVER['HTTP_X_REQUESTED_WITH']) == 'xmlhttprequest';
+
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['add_to_cart'])) {
     
     $productId = $_POST['product_id'];
-    $qty = (int)$_POST['qty'];
+    $qty = isset($_POST['qty']) ? (int)$_POST['qty'] : 1;
     $customNote = isset($_POST['custom_note']) ? htmlspecialchars($_POST['custom_note']) : '';
     $uploadedFile = '';
 
-    // Handle Upload
+    // Handle File Upload (Jika ada)
     if (isset($_FILES['custom_file']) && $_FILES['custom_file']['error'] === UPLOAD_ERR_OK) {
-        $fileTmpPath = $_FILES['custom_file']['tmp_name'];
         $fileName = $_FILES['custom_file']['name'];
-        $fileSize = $_FILES['custom_file']['size'];
-        $fileType = $_FILES['custom_file']['type'];
+        $fileExtension = strtolower(pathinfo($fileName, PATHINFO_EXTENSION));
         
-        $fileNameCmps = explode(".", $fileName);
-        $fileExtension = strtolower(end($fileNameCmps));
-        
-        // Sanitasi nama file
         $newFileName = md5(time() . $fileName) . '.' . $fileExtension;
+        $allowed = ['jpg', 'gif', 'png', 'jpeg', 'webp'];
         
-        // Cek extension
-        $allowedfileExtensions = array('jpg', 'gif', 'png', 'jpeg');
-        
-        if (in_array($fileExtension, $allowedfileExtensions)) {
-            // Karena ini environment demo/simulasi, kita tidak benar-benar memindahkan file ke server folder secara permanen jika folder permission tidak ada.
-            // Tapi ini kodenya jika environment server:
-            
-            /* $dest_path = UPLOAD_DIR . $newFileName;
-            if(move_uploaded_file($fileTmpPath, $dest_path)) {
-                $uploadedFile = $newFileName;
-            }
-            */
-            
-            // Untuk demo, kita simpan nama filenya saja seolah berhasil
+        if (in_array($fileExtension, $allowed)) {
+            // Simulasi upload (untuk demo)
+            // Real implementation: move_uploaded_file(...)
             $uploadedFile = $newFileName; 
-            
         } else {
-            setFlash("Format file tidak didukung. Gunakan JPG/PNG.", "error");
-            redirect('/products');
+            if ($isAjax) {
+                // Bersihkan buffer sebelum kirim JSON error
+                ob_end_clean();
+                header('Content-Type: application/json');
+                echo json_encode(['status' => 'error', 'message' => 'Format file harus Gambar (JPG/PNG)!']);
+                exit;
+            } else {
+                setFlash("Format file tidak didukung.", "error");
+                redirect('/products');
+            }
         }
     }
 
-    // Add to Cart Logic
+    // Add to Cart
     addToCart($productId, $qty, $customNote, $uploadedFile);
     
-    setFlash("Produk berhasil masuk keranjang! 🛍️");
-    redirect('/cart');
+    // Kirim Response
+    if ($isAjax) {
+        // PENTING: Bersihkan semua output sebelumnya (termasuk spasi/warning)
+        ob_end_clean();
+        header('Content-Type: application/json');
+        echo json_encode([
+            'status' => 'success', 
+            'message' => 'Produk berhasil masuk keranjang! 🛍️',
+            'total_items' => getCartCount()
+        ]);
+        exit;
+    } else {
+        setFlash("Produk berhasil masuk keranjang! 🛍️");
+        redirect('/cart');
+    }
 
 } else {
-    // Jika akses langsung tanpa post
-    redirect('/products');
+    // Jika akses langsung tanpa POST
+    if ($isAjax) {
+        ob_end_clean();
+        header('Content-Type: application/json');
+        echo json_encode(['status' => 'error', 'message' => 'Invalid Request']);
+    } else {
+        redirect('/products');
+    }
 }
 ?>
