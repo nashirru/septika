@@ -28,9 +28,17 @@ class System {
             
             // User Features
             case 'checkout': return 'pages/checkout/checkout.php';
-            case 'my-orders': return 'pages/my-orders/my-orders.php'; // Masih ada jika mau akses langsung
-            case 'profile': return 'pages/profile/profile.php'; // NEW PROFILE PAGE
+            case 'profile': return 'pages/profile/profile.php'; 
             
+            // Payment Routes
+            case 'pay': return 'pages/payment/pay.php';
+            case 'payment-finish': return 'pages/payment/finish.php';
+            case 'payment-unfinish': return 'pages/payment/unfinish.php';
+            case 'payment-error': return 'pages/payment/error.php';
+            
+            // --- NEW: ROUTE KHUSUS NOTIFIKASI MIDTRANS ---
+            case 'payment-notification': return 'pages/payment/notification.php';
+
             // Auth Routes
             case 'login': return 'login/login.php';
             case 'register': return 'login/register.php';

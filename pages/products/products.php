@@ -22,8 +22,17 @@ $products = getProducts();
                     <img src="<?= $product['image'] ?? 'https://via.placeholder.com/300' ?>" alt="<?= $product['name'] ?>" class="w-full h-full object-cover transform group-hover:scale-110 transition duration-700">
                     <div class="absolute inset-0 bg-black bg-opacity-0 group-hover:bg-opacity-10 transition duration-300"></div>
                     
+                    <!-- FITUR PO & CUSTOM LABELS -->
+                    <div class="absolute top-4 left-4 flex flex-col gap-2">
+                        <?php if(!empty($product['is_preorder'])): ?>
+                            <span class="bg-orange-500/90 backdrop-blur text-white text-[10px] font-bold px-3 py-1 rounded-full shadow-lg flex items-center gap-1.5 border border-white/20">
+                                <i class="fas fa-clock"></i> PO <?= $product['po_days'] ?? 12 ?> Hari
+                            </span>
+                        <?php endif; ?>
+                    </div>
+
                     <?php if(!empty($product['is_custom'])): ?>
-                        <span class="absolute top-4 right-4 bg-white/90 backdrop-blur text-primary text-xs font-bold px-3 py-1 rounded-full shadow-sm flex items-center gap-1">
+                        <span class="absolute top-4 right-4 bg-white/90 backdrop-blur text-primary text-[10px] font-bold px-3 py-1 rounded-full shadow-sm flex items-center gap-1">
                             <i class="fas fa-paint-brush"></i> Custom
                         </span>
                     <?php endif; ?>
@@ -34,7 +43,12 @@ $products = getProducts();
                     <div class="flex-1">
                         <p class="text-xs text-primary font-bold uppercase tracking-wide mb-1"><?= $product['category'] ?? 'General' ?></p>
                         <h3 class="text-lg font-bold text-gray-900 mb-2 font-serif group-hover:text-primary transition"><?= $product['name'] ?></h3>
-                        <p class="text-gray-900 font-bold mb-4"><?= formatRupiah($product['price']) ?></p>
+                        <div class="flex items-center justify-between mb-4">
+                            <p class="text-gray-900 font-bold"><?= formatRupiah($product['price']) ?></p>
+                            <?php if(!empty($product['is_preorder'])): ?>
+                                <span class="text-[10px] text-orange-600 font-semibold bg-orange-50 px-2 py-0.5 rounded border border-orange-100 italic">Estimasi Ready</span>
+                            <?php endif; ?>
+                        </div>
                     </div>
                     
                     <!-- Direct Add to Cart Button -->
@@ -67,6 +81,10 @@ $products = getProducts();
                 <!-- Image Section -->
                 <div class="relative h-64 md:h-auto bg-gray-100">
                     <img id="modalImage" src="" class="absolute inset-0 w-full h-full object-cover">
+                    <!-- PO Indicator in Modal Image -->
+                    <div id="modalPoBadge" class="hidden absolute bottom-6 left-6 bg-orange-600 text-white px-4 py-1.5 rounded-full text-xs font-bold shadow-xl flex items-center gap-2">
+                         <i class="fas fa-hourglass-half animate-pulse"></i> PRE-ORDER: <span id="modalPoDays">12</span> HARI
+                    </div>
                 </div>
 
                 <!-- Content Section -->
@@ -76,6 +94,15 @@ $products = getProducts();
                         <h3 id="modalName" class="text-3xl font-serif font-bold text-gray-900 mb-2">Product Name</h3>
                         <p id="modalPrice" class="text-2xl font-bold text-primary mb-6">Rp 0</p>
                         
+                        <!-- PO Alert Box -->
+                        <div id="modalPoAlert" class="hidden mb-6 p-4 bg-orange-50 border-l-4 border-orange-400 rounded-r-xl flex items-start gap-3">
+                            <i class="fas fa-info-circle text-orange-500 mt-1"></i>
+                            <div>
+                                <p class="text-xs font-bold text-orange-800 uppercase">Informasi Pre-Order</p>
+                                <p class="text-xs text-orange-700">Produk ini dibuat berdasarkan pesanan dengan estimasi waktu pengerjaan <span id="modalPoDaysText" class="font-bold">12</span> hari kerja.</p>
+                            </div>
+                        </div>
+
                         <div class="prose prose-sm text-gray-500 mb-8 border-t border-b border-gray-100 py-4">
                             <h4 class="text-gray-900 font-bold mb-2 flex items-center gap-2"><i class="fas fa-info-circle text-gray-400"></i> Deskripsi</h4>
                             <p id="modalDesc">Description goes here...</p>
@@ -141,6 +168,21 @@ $products = getProducts();
         document.getElementById('modalPrice').innerText = formatter.format(product.price);
         document.getElementById('modalDesc').innerText = product.description || 'Tidak ada deskripsi.';
 
+        // Handle PO Info in Modal
+        const poBadge = document.getElementById('modalPoBadge');
+        const poAlert = document.getElementById('modalPoAlert');
+        const poDaysValue = product.po_days || 12;
+
+        if(product.is_preorder == 1) {
+            poBadge.classList.remove('hidden');
+            poAlert.classList.remove('hidden');
+            document.getElementById('modalPoDays').innerText = poDaysValue;
+            document.getElementById('modalPoDaysText').innerText = poDaysValue;
+        } else {
+            poBadge.classList.add('hidden');
+            poAlert.classList.add('hidden');
+        }
+
         const customSection = document.getElementById('modalCustomFields');
         if(product.is_custom == 1) {
             customSection.classList.remove('hidden');
@@ -194,18 +236,25 @@ $products = getProducts();
 
     // Shared Fetch Logic
     function sendCartRequest(formData, btnElement, originalContent, onSuccessCallback = null) {
-        fetch('<?= BASE_URL ?>/cart-add', {
+        const targetUrl = '<?= BASE_URL ?>/cart-add';
+        console.log("Sending request to:", targetUrl); // Debugging Log
+
+        fetch(targetUrl, {
             method: 'POST',
             body: formData,
             headers: { 'X-Requested-With': 'XMLHttpRequest' }
         })
         .then(response => {
+            // Cek jika status HTTP bukan 200 OK
+            if (!response.ok) {
+                throw new Error(`HTTP Error! Status: ${response.status}`);
+            }
             return response.text().then(text => {
                 try {
                     return JSON.parse(text);
                 } catch (e) {
                     console.error("Invalid JSON:", text);
-                    throw new Error("Respon server tidak valid.");
+                    throw new Error("Respon server tidak valid: " + text.substring(0, 50) + "...");
                 }
             });
         })
@@ -223,8 +272,13 @@ $products = getProducts();
             }
         })
         .catch(error => {
-            console.error('Error:', error);
-            showToast('Gagal terhubung ke server', 'error');
+            console.error('Fetch Error:', error);
+            // Pesan error lebih deskriptif
+            if(error.message.includes('HTTP Error')) {
+                 showToast('Masalah koneksi server (' + error.message + ')', 'error');
+            } else {
+                 showToast('Gagal terhubung ke server. Cek console.', 'error');
+            }
         })
         .finally(() => {
             btnElement.disabled = false;

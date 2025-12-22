@@ -14,19 +14,23 @@ $savedAddresses = getUserAddresses($userId);
 // Logic Submit Order
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $shippingData = [];
+    $orderNote = isset($_POST['order_note']) ? trim($_POST['order_note']) : '';
     
     // Skenario 1: Pakai Alamat Tersimpan
     if (isset($_POST['selected_address_id']) && $_POST['selected_address_id'] != 'new') {
         $addr = getAddressById($_POST['selected_address_id']);
         if ($addr && $addr['user_id'] == $userId) {
-            // Format string alamat gabungan untuk disimpan di tabel orders
+            // Format string alamat gabungan
             $fullAddrString = $addr['full_address'] . ", Kec. " . $addr['district'] . ", " . $addr['city'] . ", " . $addr['province'] . " " . $addr['postal_code'];
-            if($addr['note']) $fullAddrString .= " (Note: " . $addr['note'] . ")";
+            
+            // Note bawaan alamat (misal: patokan rumah)
+            if($addr['note']) $fullAddrString .= " [Patokan: " . $addr['note'] . "]";
             
             $shippingData = [
                 'name' => $addr['recipient_name'],
                 'phone' => $addr['phone_number'],
-                'address' => $fullAddrString
+                'address' => $fullAddrString,
+                'email' => isset($_SESSION['user']['email']) ? $_SESSION['user']['email'] : 'customer@example.com' // Midtrans butuh email
             ];
         }
     } 
@@ -41,18 +45,19 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             'postal_code' => $_POST['postal_code'],
             'district' => $_POST['district'],
             'full_address' => $_POST['full_address'],
-            'note' => $_POST['note'],
+            'note' => $_POST['note'], // Note patokan alamat baru
             'is_default' => isset($_POST['save_address']) ? 1 : 0
         ];
 
         // Format string untuk tabel Orders
         $fullAddrString = $newData['full_address'] . ", Kec. " . $newData['district'] . ", " . $newData['city'] . ", " . $newData['province'] . " " . $newData['postal_code'];
-        if($newData['note']) $fullAddrString .= " (Note: " . $newData['note'] . ")";
+        if($newData['note']) $fullAddrString .= " [Patokan: " . $newData['note'] . "]";
 
         $shippingData = [
             'name' => $newData['recipient_name'],
             'phone' => $newData['phone_number'],
-            'address' => $fullAddrString
+            'address' => $fullAddrString,
+            'email' => 'customer@example.com'
         ];
 
         // Simpan ke Database jika dicentang
@@ -61,12 +66,18 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         }
     }
     
+    // Gabungkan Catatan Pesanan (Opsional) ke dalam string alamat agar tersimpan di DB
+    if (!empty($shippingData) && !empty($orderNote)) {
+        $shippingData['address'] .= " [Catatan Pesanan: " . htmlspecialchars($orderNote) . "]";
+    }
+
     // Proses Buat Order
     if (!empty($shippingData)) {
         $orderId = createOrder($userId, $shippingData);
         if ($orderId) {
             setFlash("Pesanan berhasil dibuat! Silakan lakukan pembayaran.", "success");
-            redirect('/my-orders');
+            // --- FIX: Redirect ke Halaman Pembayaran ---
+            redirect('/pay?order_id=' . $orderId); 
         } else {
             setFlash("Gagal membuat pesanan. Silakan coba lagi.", "error");
         }
@@ -87,14 +98,14 @@ $total = getCartTotal();
 
     <form action="" method="POST" class="grid grid-cols-1 lg:grid-cols-3 gap-8">
         
-        <!-- Kolom Kiri: Form Alamat -->
+        <!-- Kolom Kiri: Form Alamat & Opsi -->
         <div class="lg:col-span-2 space-y-6">
             
             <!-- Pilihan Alamat Tersimpan -->
             <?php if(!empty($savedAddresses)): ?>
             <div class="bg-white p-6 rounded-2xl shadow-sm border border-pink-100">
                 <h3 class="font-bold text-lg mb-4 text-gray-800 flex items-center gap-2">
-                    <span>📍</span> Pilih Alamat Pengiriman
+                    <i class="fas fa-map-marker-alt text-primary"></i> Pilih Alamat Pengiriman
                 </h3>
                 <div class="grid gap-4">
                     <?php foreach($savedAddresses as $addr): ?>
@@ -111,23 +122,21 @@ $total = getCartTotal();
                                     <?= $addr['full_address'] ?>, Kec. <?= $addr['district'] ?>, <?= $addr['city'] ?>, <?= $addr['province'] ?> <?= $addr['postal_code'] ?>
                                 </span>
                                 <?php if($addr['note']): ?>
-                                    <span class="block text-xs text-gray-400 mt-2 italic">Note: <?= $addr['note'] ?></span>
+                                    <span class="block text-xs text-gray-400 mt-2 italic"><i class="fas fa-info-circle text-[10px]"></i> <?= $addr['note'] ?></span>
                                 <?php endif; ?>
                             </div>
                         </div>
                         <div class="peer-checked:block hidden absolute top-4 right-4 text-primary">
-                            <svg class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-                                <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" />
-                            </svg>
+                            <i class="fas fa-check-circle text-xl"></i>
                         </div>
                     </label>
                     <?php endforeach; ?>
 
                     <!-- Opsi Input Baru -->
-                    <label class="relative flex cursor-pointer rounded-xl border border-gray-200 p-4 shadow-sm hover:border-primary focus:outline-none transition-all border-dashed">
+                    <label class="relative flex cursor-pointer rounded-xl border border-gray-200 p-4 shadow-sm hover:border-primary focus:outline-none transition-all border-dashed group">
                         <input type="radio" name="selected_address_id" value="new" class="sr-only peer" onclick="toggleNewAddressForm(true)" <?= empty($savedAddresses) ? 'checked' : '' ?>>
-                        <div class="flex flex-1 items-center justify-center py-2 text-gray-500 font-medium gap-2">
-                            <span>➕</span> Gunakan Alamat Baru
+                        <div class="flex flex-1 items-center justify-center py-2 text-gray-500 font-medium gap-2 group-hover:text-primary transition-colors">
+                            <i class="fas fa-plus-circle text-lg"></i> Gunakan Alamat Baru
                         </div>
                     </label>
                 </div>
@@ -174,7 +183,7 @@ $total = getCartTotal();
                     </div>
                     
                     <div class="md:col-span-2">
-                        <label class="block text-xs font-bold text-gray-700 uppercase mb-1">Catatan (Opsional)</label>
+                        <label class="block text-xs font-bold text-gray-700 uppercase mb-1">Patokan / Catatan Alamat (Opsional)</label>
                         <input type="text" name="note" placeholder="Contoh: Pagar warna hitam, titip di pos satpam" class="w-full rounded-lg border-gray-300 shadow-sm focus:border-primary focus:ring-primary text-sm p-2.5 border">
                     </div>
 
@@ -187,6 +196,18 @@ $total = getCartTotal();
                     </div>
                 </div>
             </div>
+
+            <!-- NEW: Catatan Pesanan -->
+            <div class="bg-white p-6 rounded-2xl shadow-sm border border-pink-100">
+                <h3 class="font-bold text-lg mb-4 text-gray-800 flex items-center gap-2">
+                    <i class="fas fa-sticky-note text-primary"></i> Catatan Pesanan (Opsional)
+                </h3>
+                <div>
+                    <textarea name="order_note" rows="3" class="w-full rounded-xl border-gray-200 shadow-sm focus:border-primary focus:ring-primary text-sm p-3 border placeholder-gray-400" placeholder="Tulis pesan untuk penjual (misal: Dropship a.n. Budi, tolong dipacking kado, dll)..."></textarea>
+                    <p class="text-xs text-gray-400 mt-2 italic">*Catatan ini akan disertakan dalam detail pesanan.</p>
+                </div>
+            </div>
+
         </div>
 
         <!-- Kolom Kanan: Ringkasan -->
@@ -213,7 +234,7 @@ $total = getCartTotal();
                 </div>
 
                 <button type="submit" class="w-full mt-6 btn-aesthetic bg-primary text-white py-3 rounded-xl font-bold shadow-lg shadow-pink-200 hover:bg-primary-hover transition flex justify-center items-center gap-2">
-                    <span>💳</span> Lanjut Pembayaran
+                    <i class="fas fa-credit-card"></i> <span>Lanjut Pembayaran</span>
                 </button>
                 <p class="text-xs text-center text-gray-400 mt-3">Pastikan data pengiriman sudah benar.</p>
             </div>

@@ -1,7 +1,7 @@
 <?php
 // login/login.php
 
-// --- FIX FATAL ERROR: Load Dependencies Manual ---
+// --- Load Dependencies Manual ---
 require_once __DIR__ . '/../config/config.php';
 require_once __DIR__ . '/../config/db.php';
 require_once __DIR__ . '/../functions/functions.php';
@@ -26,7 +26,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['login'])) {
         if (isAdmin()) {
             redirect('/admin');
         } else {
-            redirect('/home');
+            // --- FIX: Cek Redirect Back ---
+            if (isset($_SESSION['login_redirect'])) {
+                $target = $_SESSION['login_redirect'];
+                unset($_SESSION['login_redirect']); // Hapus session agar tidak redirect terus menerus
+                redirect($target); // Redirect ke halaman asal (misal: checkout)
+            } else {
+                redirect('/home');
+            }
+            // -----------------------------
         }
     } else {
         setFlash('Username atau Password salah!', 'error');
