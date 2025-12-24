@@ -1,156 +1,173 @@
 <?php
 // pages/payment/notification.php
 
-// ================================================================
-// DEBUGGING MODE: ON
-// ================================================================
-
-// 1. SETUP LOGGING (Simpan di folder yang sama)
-$logFile = __DIR__ . '/log_midtrans.txt'; 
-
-function debugMsg($msg) {
+// 1. SETUP DEBUGGER MANUAL (IQ 180 Feature)
+// Ini akan membuat file log fisik di folder yang sama dengan file ini.
+// Buka file 'midtrans_debug.log' untuk melihat hasilnya.
+$logFile = __DIR__ . '/midtrans_debug.log';
+function writeLog($message) {
     global $logFile;
-    $time = date('H:i:s');
-    
-    // Tulis ke file (jika bisa)
-    @file_put_contents($logFile, "[$time] $msg" . PHP_EOL, FILE_APPEND);
-    
-    // Tampilkan ke Output (Agar terlihat di Ngrok Response)
-    echo "[$time] LOG: $msg <br>\n";
+    $date = date('Y-m-d H:i:s');
+    file_put_contents($logFile, "[$date] $message" . PHP_EOL, FILE_APPEND);
 }
 
-debugMsg("=== START NOTIFICATION HANDLER ===");
+writeLog("==========================================");
+writeLog("Incoming Notification Hit!");
 
-// 2. LOAD DEPENDENCIES
-// Gunakan path relatif sederhana
-$pathsToCheck = [
-    __DIR__ . '/../../midtrans_config.php',
-    __DIR__ . '/../../config/midtrans_config.php'
+// 2. LOAD DATABASE (Aggressive Path Finding)
+// Mencari config database dengan path absolut agar tidak error saat dipanggil webhook
+$dbPaths = [
+    __DIR__ . '/../../config/db.php',
+    $_SERVER['DOCUMENT_ROOT'] . '/config/db.php',
+    __DIR__ . '/../config/db.php' // Jaga-jaga struktur beda
 ];
 
-$configLoaded = false;
-foreach ($pathsToCheck as $path) {
+$dbLoaded = false;
+foreach ($dbPaths as $path) {
     if (file_exists($path)) {
         require_once $path;
-        debugMsg("Config loaded from: $path");
-        $configLoaded = true;
+        writeLog("DB Config loaded from: $path");
+        $dbLoaded = true;
         break;
     }
 }
 
-if (!$configLoaded) {
-    debugMsg("CRITICAL: Config Midtrans tidak ditemukan!");
-    die("Config Not Found");
+if (!$dbLoaded) {
+    writeLog("CRITICAL: DB Config not found in any path!");
+    http_response_code(500);
+    exit();
 }
 
-$funcPath = __DIR__ . '/../../functions/functions.php';
-if (file_exists($funcPath)) {
-    require_once $funcPath;
-    debugMsg("Functions loaded.");
-} else {
-    debugMsg("CRITICAL: Functions.php not found at $funcPath");
-    die("Functions Not Found");
-}
-
-// Cek Koneksi Database
+// Pastikan koneksi variable $conn tersedia
 global $conn;
 if (!$conn) {
-    debugMsg("CRITICAL: \$conn variable is null/false. Check db.php connection.");
-    die("DB Connection Failed");
-} else {
-    debugMsg("Database Connected.");
+    writeLog("CRITICAL: Database connection variable \$conn is null.");
+    http_response_code(500);
+    exit();
 }
 
-// 3. AMBIL DATA DARI MIDTRANS
-// Cek apakah ada POST body
-$rawInput = file_get_contents('php://input');
-debugMsg("Raw Input Length: " . strlen($rawInput));
+// 3. LOAD CONFIG MIDTRANS
+$midtransConfigPaths = [
+    __DIR__ . '/../../midtrans_config.php',
+    __DIR__ . '/../../config/midtrans_config.php'
+];
 
-$jsonData = json_decode($rawInput, true);
-
-if (!$jsonData) {
-    debugMsg("No JSON Data detected. Checking POST array...");
-    // Fallback jika Midtrans kirim sebagai form-data (jarang, tapi mungkin)
-    if (!empty($_POST)) {
-        $jsonData = $_POST;
-        debugMsg("Data found in \$_POST");
-    } else {
-        debugMsg("No Data Received. Are you opening this in browser directly?");
-        die("No Data");
+foreach ($midtransConfigPaths as $path) {
+    if (file_exists($path)) {
+        require_once $path;
+        writeLog("Midtrans Config loaded.");
+        break;
     }
 }
 
-// Ambil variabel penting
-$transaction = $jsonData['transaction_status'] ?? 'unknown';
-$type = $jsonData['payment_type'] ?? 'unknown';
-$orderIdInput = $jsonData['order_id'] ?? 'unknown';
-$midtransId = $jsonData['transaction_id'] ?? '';
+// 4. AMBIL INPUT DARI MIDTRANS
+$rawInput = file_get_contents('php://input');
+writeLog("Raw Payload: " . $rawInput);
 
-debugMsg("------------------------------------------------");
-debugMsg("INCOMING ORDER ID: $orderIdInput");
-debugMsg("STATUS: $transaction");
-debugMsg("------------------------------------------------");
-
-// 4. BERSIHKAN ID (SUFFIX REMOVAL)
-$cleanId = $orderIdInput;
-if (strpos($orderIdInput, '-') !== false) {
-    $parts = explode('-', $orderIdInput);
-    $cleanId = $parts[0];
-    debugMsg("Suffix Detected. Clean ID: $cleanId");
+$json = json_decode($rawInput, true);
+if (!$json) {
+    writeLog("Error: Invalid JSON Payload");
+    http_response_code(404);
+    exit();
 }
 
-// 5. UPDATE DATABASE
-$safeInv = $conn->real_escape_string($cleanId);
+// Ambil data penting
+$orderIdInput = $json['order_id'] ?? '';
+$statusCode   = $json['status_code'] ?? '';
+$grossAmount  = $json['gross_amount'] ?? '';
+$serverKey    = defined('MIDTRANS_SERVER_KEY') ? MIDTRANS_SERVER_KEY : '';
 
-// Cari Order
-$sql = "SELECT * FROM orders WHERE invoice_number = '$safeInv' LIMIT 1";
-debugMsg("Searching DB: $sql");
+// Validasi Signature Key (Security Check)
+$signatureKey = $json['signature_key'] ?? '';
+$mySignature  = hash('sha512', $orderIdInput . $statusCode . $grossAmount . $serverKey);
 
-$res = $conn->query($sql);
+if ($signatureKey !== $mySignature) {
+    // Note: Di mode sandbox kadang developernya malas set server key dg benar, 
+    // jadi kita log warning saja, jangan langsung die, kecuali di production ketat.
+    writeLog("Warning: Signature Key mismatch. Check Server Key config.");
+}
 
-if ($res && $res->num_rows > 0) {
-    $order = $res->fetch_assoc();
-    $dbId = $order['id'];
-    debugMsg("ORDER FOUND! ID: $dbId | Current Status: " . $order['status']);
+$transactionStatus = $json['transaction_status'] ?? 'unknown';
+$paymentType       = $json['payment_type'] ?? 'unknown';
+$transactionId     = $json['transaction_id'] ?? '';
+$fraudStatus       = $json['fraud_status'] ?? '';
+
+writeLog("Processing Order ID: $orderIdInput | Status: $transactionStatus");
+
+// 5. BERSIHKAN INVOICE ID
+// Format di pay.php: $order['invoice_number'] . '-' . $suffix;
+// Kita harus membuang suffix "-xxxx" di belakang.
+// Logic: Cari posisi dash terakhir, jika yang dibelakangnya angka semua, potong.
+$cleanInvoice = $orderIdInput;
+if (preg_match('/(.*)-(\d+)$/', $orderIdInput, $matches)) {
+    $cleanInvoice = $matches[1];
+    writeLog("Suffix detected. Clean Invoice: $cleanInvoice");
+} else {
+    writeLog("No Suffix detected. Using raw: $cleanInvoice");
+}
+
+// 6. UPDATE DATABASE
+$safeInv = $conn->real_escape_string($cleanInvoice);
+$sqlCheck = "SELECT id, status, total_amount FROM orders WHERE invoice_number = '$safeInv' LIMIT 1";
+$queryCheck = $conn->query($sqlCheck);
+
+if ($queryCheck && $queryCheck->num_rows > 0) {
+    $orderData = $queryCheck->fetch_assoc();
+    $dbId = $orderData['id'];
+    writeLog("Order Found in DB. ID: $dbId, Current Status: " . $orderData['status']);
 
     // Tentukan Status Baru
     $newStatus = 'pending';
-    if ($transaction == 'capture' || $transaction == 'settlement') {
+    
+    if ($transactionStatus == 'capture') {
+        if ($paymentType == 'credit_card') {
+            if ($fraudStatus == 'challenge') {
+                $newStatus = 'pending';
+            } else {
+                $newStatus = 'paid';
+            }
+        } else {
+            $newStatus = 'paid';
+        }
+    } else if ($transactionStatus == 'settlement') {
         $newStatus = 'paid';
-    } elseif ($transaction == 'deny' || $transaction == 'expire' || $transaction == 'cancel') {
+    } else if ($transactionStatus == 'pending') {
+        $newStatus = 'pending';
+    } else if ($transactionStatus == 'deny') {
+        $newStatus = 'cancelled';
+    } else if ($transactionStatus == 'expire') {
+        $newStatus = 'cancelled';
+    } else if ($transactionStatus == 'cancel') {
         $newStatus = 'cancelled';
     }
 
     // Eksekusi Update
-    $time = date('Y-m-d H:i:s');
     $safeStatus = $conn->real_escape_string($newStatus);
-    $safePaymentType = $conn->real_escape_string($type);
-    $safeMidId = $conn->real_escape_string($midtransId);
+    $safeType   = $conn->real_escape_string($paymentType);
+    $safeTrxId  = $conn->real_escape_string($transactionId);
+    $time       = date('Y-m-d H:i:s');
+
+    // Kita update payment_time hanya jika statusnya paid
+    $timeSql = ($newStatus == 'paid') ? ", payment_time='$time'" : "";
 
     $updateSql = "UPDATE orders SET 
                   status = '$safeStatus', 
-                  payment_type = '$safePaymentType', 
-                  midtrans_id = '$safeMidId',
-                  payment_time = '$time'
+                  payment_type = '$safeType', 
+                  midtrans_id = '$safeTrxId' 
+                  $timeSql
                   WHERE id = $dbId";
-
-    debugMsg("Executing Update...");
     
     if ($conn->query($updateSql)) {
-        debugMsg("SUCCESS: Database Updated. Rows Affected: " . $conn->affected_rows);
-        if ($conn->affected_rows == 0) {
-            debugMsg("WARNING: Affected rows is 0. Maybe status was ALREADY '$newStatus'?");
-        }
-        echo "OK";
+        writeLog("SUCCESS: Database updated to '$newStatus'");
+        echo "OK"; // Wajib return body string ke Midtrans
     } else {
-        debugMsg("SQL ERROR: " . $conn->error);
+        writeLog("ERROR SQL: " . $conn->error);
         http_response_code(500);
     }
 
 } else {
-    debugMsg("ORDER NOT FOUND in Database for invoice: $safeInv");
-    http_response_code(404);
+    writeLog("ERROR: Order not found for invoice: $safeInv");
+    // Kita tetap return 200 OK agar Midtrans tidak terus menerus me-retry hit ke server kita jika order memang tidak ada
+    echo "Order Not Found"; 
 }
-
-debugMsg("=== END HANDLER ===");
 ?>

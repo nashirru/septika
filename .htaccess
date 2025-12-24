@@ -1,16 +1,21 @@
 Options -Indexes
 RewriteEngine On
 
-
+# --- PERBAIKAN REWRITE BASE ---
+# Secara otomatis menyesuaikan base ke folder tempat .htaccess berada
+# Jika error 500, coba ganti manual menjadi: RewriteBase /septika/
 RewriteBase /septika/
 
+# Folder yang boleh diakses langsung (Gambar, CSS, JS)
 RewriteRule ^(uploads|assets)/ - [L]
 
+# Folder yang DILARANG diakses langsung (Keamanan)
 RewriteRule ^(system|config|functions|partials)/ - [F,L]
 
-
+# Jika file atau folder asli ada, jangan lakukan rewrite (biarkan akses langsung)
 RewriteCond %{REQUEST_FILENAME} -f
 RewriteCond %{REQUEST_FILENAME} -d
 RewriteRule ^ - [L]
 
+# Alihkan semua request lain ke index.php?route=...
 RewriteRule ^(.*)$ index.php?route=$1 [QSA,L]

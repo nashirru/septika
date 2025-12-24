@@ -17,7 +17,6 @@ if (isset($_GET['action']) && isset($_GET['id'])) {
     ];
     
     if (isset($statusMap[$act])) {
-        // Cek dulu ordernya untuk validasi
         $orderInfo = getOrderDetails($id);
         if($orderInfo) {
             updateOrderStatus($id, $statusMap[$act]);
@@ -25,8 +24,6 @@ if (isset($_GET['action']) && isset($_GET['id'])) {
         }
     }
     
-    // Redirect bersih agar parameter query tidak menumpuk
-    // Kita bangun ulang URL redirect berdasarkan filter yang aktif
     $redirectUrl = "/admin-orders";
     $queryParams = [];
     if(isset($_GET['page'])) $queryParams['page'] = $_GET['page'];
@@ -49,7 +46,6 @@ $startDate = isset($_GET['start_date']) ? $_GET['start_date'] : '';
 $endDate = isset($_GET['end_date']) ? $_GET['end_date'] : '';
 
 // --- 3. Fetch Data Advanced ---
-// Fungsi ini ada di functions.php yang baru
 $result = getAdminOrdersAdvanced($page, $limit, $search, $status, $startDate, $endDate);
 $orders = $result['data'];
 $totalData = $result['total_data'];
@@ -61,9 +57,6 @@ renderAdminSidebar('Kelola Pesanan', 'orders');
 <!-- FILTER & TOOLBAR -->
 <div class="bg-white p-6 rounded-2xl shadow-sm border border-gray-100 mb-6">
     <form method="GET" action="<?= BASE_URL ?>/admin-orders" class="space-y-4">
-        <!-- Hidden Route input jika .htaccess belum sempurna di local -->
-        <!-- <input type="hidden" name="route" value="admin-orders"> --> 
-        
         <div class="flex flex-col md:flex-row justify-between items-center gap-4">
             
             <!-- Kiri: Search & Limit -->
@@ -103,8 +96,8 @@ renderAdminSidebar('Kelola Pesanan', 'orders');
             $statuses = [
                 'all' => 'Semua', 
                 'pending' => 'Belum Bayar', 
-                'paid' => 'Dibayar', 
-                'printed' => 'Dicetak', 
+                'paid' => 'Belum Dicetak', // Admin sees "Belum Dicetak" instead of Paid
+                'printed' => 'Sudah Dicetak', 
                 'packed' => 'Dikemas', 
                 'shipped' => 'Dikirim', 
                 'completed' => 'Selesai', 
@@ -121,6 +114,26 @@ renderAdminSidebar('Kelola Pesanan', 'orders');
     </form>
 </div>
 
+<!-- ACTION BAR: CETAK RESI BATCH -->
+<?php if($status === 'paid' && !empty($orders)): ?>
+<div class="mb-6 animate-fade-in-up">
+    <div class="bg-indigo-50 border border-indigo-100 p-4 rounded-xl flex flex-col md:flex-row justify-between items-center gap-4">
+        <div class="flex items-center gap-3">
+            <div class="bg-indigo-100 p-2 rounded-lg text-indigo-600">
+                <i class="fas fa-print text-xl"></i>
+            </div>
+            <div>
+                <h4 class="font-bold text-indigo-900">Siap Cetak Resi</h4>
+                <p class="text-xs text-indigo-600">Ada <?= count($orders) ?> pesanan yang belum dicetak resinya.</p>
+            </div>
+        </div>
+        <a href="<?= BASE_URL ?>/index.php?route=admin-print-resi&action=print_batch" target="_blank" onclick="setTimeout(function(){ location.reload(); }, 3000);" class="bg-indigo-600 text-white px-6 py-3 rounded-xl font-bold shadow-lg shadow-indigo-200 hover:bg-indigo-700 transition flex items-center gap-2">
+            <i class="fas fa-print"></i> Cetak Semua & Proses
+        </a>
+    </div>
+</div>
+<?php endif; ?>
+
 <!-- ORDERS LIST -->
 <div class="space-y-6">
     <?php if(empty($orders)): ?>
@@ -132,7 +145,7 @@ renderAdminSidebar('Kelola Pesanan', 'orders');
         <?php foreach($orders as $o): 
             $hasPO = $o['has_preorder'];
             
-            // Status Logic
+            // Status Logic ADMIN FLOW
             $statusBadge = '';
             $bgColor = 'bg-white';
             
@@ -141,13 +154,13 @@ renderAdminSidebar('Kelola Pesanan', 'orders');
                     $statusBadge = '<span class="bg-yellow-100 text-yellow-800 px-3 py-1 rounded-full text-xs font-bold"><i class="fas fa-clock"></i> Belum Dibayar</span>';
                     break;
                 case 'paid':
-                    $statusBadge = '<span class="bg-blue-100 text-blue-800 px-3 py-1 rounded-full text-xs font-bold"><i class="fas fa-money-bill-wave"></i> Sudah Dibayar</span>';
-                    // Jika ada PO, beri highlight tambahan
-                    if($hasPO) $statusBadge .= ' <span class="bg-orange-100 text-orange-800 px-2 py-1 rounded-full text-xs font-bold ml-1">Pre-Order Process</span>';
+                    // Status Paid di Admin = Belum Dicetak
+                    $statusBadge = '<span class="bg-red-100 text-red-800 px-3 py-1 rounded-full text-xs font-bold animate-pulse"><i class="fas fa-print"></i> Belum Dicetak</span>';
+                    if($hasPO) $statusBadge .= ' <span class="bg-orange-100 text-orange-800 px-2 py-1 rounded-full text-xs font-bold ml-1">Barang PO</span>';
                     break;
                 case 'printed':
-                    $statusBadge = '<span class="bg-indigo-100 text-indigo-800 px-3 py-1 rounded-full text-xs font-bold"><i class="fas fa-print"></i> Dicetak</span>';
-                    if($hasPO) $statusBadge .= ' <span class="bg-orange-100 text-orange-800 px-2 py-1 rounded-full text-xs font-bold ml-1">Pre-Order Process</span>';
+                    $statusBadge = '<span class="bg-indigo-100 text-indigo-800 px-3 py-1 rounded-full text-xs font-bold"><i class="fas fa-check"></i> Sudah Dicetak</span>';
+                    if($hasPO) $statusBadge .= ' <span class="bg-orange-100 text-orange-800 px-2 py-1 rounded-full text-xs font-bold ml-1">PO</span>';
                     break;
                 case 'packed':
                     $statusBadge = '<span class="bg-purple-100 text-purple-800 px-3 py-1 rounded-full text-xs font-bold"><i class="fas fa-box"></i> Dikemas</span>';
@@ -252,7 +265,7 @@ renderAdminSidebar('Kelola Pesanan', 'orders');
                                 <span class="text-xs text-gray-400">Termasuk pajak & biaya admin</span>
                             </div>
 
-                            <!-- DIRECT ACTION BUTTONS (NO DROPDOWN) -->
+                            <!-- DIRECT ACTION BUTTONS -->
                             <div class="flex flex-col gap-2">
                                 <?php if($o['status'] == 'pending'): ?>
                                     <a href="?action=mark_paid&id=<?= $o['id'] ?>" onclick="return confirm('Konfirmasi pembayaran manual?')" class="w-full bg-green-500 text-white px-4 py-2 rounded-lg text-sm font-bold hover:bg-green-600 text-center transition shadow-sm">
@@ -260,9 +273,11 @@ renderAdminSidebar('Kelola Pesanan', 'orders');
                                     </a>
                                 <?php endif; ?>
                                 
+                                <!-- TOMBOL ADMIN UNTUK STATUS PAID (BELUM DICETAK) -->
                                 <?php if($o['status'] == 'paid'): ?>
-                                    <a href="?action=mark_printed&id=<?= $o['id'] ?>" class="w-full bg-indigo-500 text-white px-4 py-2 rounded-lg text-sm font-bold hover:bg-indigo-600 text-center transition shadow-sm">
-                                        Cetak Resi & Proses
+                                    <!-- Aksi Individual -->
+                                    <a href="<?= BASE_URL ?>/index.php?route=admin-print-resi&action=print_single&order_id=<?= $o['id'] ?>" target="_blank" onclick="setTimeout(function(){ location.reload(); }, 2000);" class="w-full bg-indigo-500 text-white px-4 py-2 rounded-lg text-sm font-bold hover:bg-indigo-600 text-center transition shadow-sm flex items-center justify-center gap-2">
+                                        <i class="fas fa-print"></i> Cetak & Proses
                                     </a>
                                 <?php endif; ?>
                                 
@@ -296,14 +311,12 @@ renderAdminSidebar('Kelola Pesanan', 'orders');
 <?php if($totalPages > 1): ?>
 <div class="mt-8 flex justify-center">
     <div class="bg-white rounded-xl shadow-sm border border-gray-200 p-2 flex items-center gap-2">
-        <!-- Prev -->
         <?php if($page > 1): ?>
             <a href="?page=<?= $page-1 ?>&limit=<?= $limit ?>&search=<?= $search ?>&status=<?= $status ?>&start_date=<?= $startDate ?>&end_date=<?= $endDate ?>" class="w-8 h-8 flex items-center justify-center rounded-lg hover:bg-gray-100 text-gray-600 transition">
                 <i class="fas fa-chevron-left"></i>
             </a>
         <?php endif; ?>
 
-        <!-- Pages -->
         <?php for($i = 1; $i <= $totalPages; $i++): ?>
             <a href="?page=<?= $i ?>&limit=<?= $limit ?>&search=<?= $search ?>&status=<?= $status ?>&start_date=<?= $startDate ?>&end_date=<?= $endDate ?>" 
                class="w-8 h-8 flex items-center justify-center rounded-lg text-sm font-bold transition <?= $i == $page ? 'bg-primary text-white shadow-lg shadow-pink-200' : 'text-gray-600 hover:bg-gray-100' ?>">
@@ -311,7 +324,6 @@ renderAdminSidebar('Kelola Pesanan', 'orders');
             </a>
         <?php endfor; ?>
 
-        <!-- Next -->
         <?php if($page < $totalPages): ?>
             <a href="?page=<?= $page+1 ?>&limit=<?= $limit ?>&search=<?= $search ?>&status=<?= $status ?>&start_date=<?= $startDate ?>&end_date=<?= $endDate ?>" class="w-8 h-8 flex items-center justify-center rounded-lg hover:bg-gray-100 text-gray-600 transition">
                 <i class="fas fa-chevron-right"></i>
@@ -321,7 +333,6 @@ renderAdminSidebar('Kelola Pesanan', 'orders');
 </div>
 <?php endif; ?>
 
-<!-- Summary Text -->
 <div class="text-center mt-4 text-xs text-gray-400">
     Menampilkan <?= count($orders) ?> dari <?= $totalData ?> total pesanan.
 </div>

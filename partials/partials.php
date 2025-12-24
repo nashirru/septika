@@ -8,6 +8,10 @@ function renderHeader($title = '') {
     $siteName = function_exists('getSetting') ? (getSetting('site_logo_text') ?: 'Souvenir.') : 'Souvenir.';
     $fullSiteName = function_exists('getSetting') ? getSetting('site_name') : 'Septika';
     $pageTitle = $title ? $title . ' - ' . $fullSiteName : $fullSiteName;
+    
+    // Load Logo & Favicon Images
+    $logoImg = function_exists('getSetting') ? getSetting('site_logo') : '';
+    $faviconImg = function_exists('getSetting') ? getSetting('site_favicon') : '';
 ?>
 <!DOCTYPE html>
 <html lang="id">
@@ -15,58 +19,160 @@ function renderHeader($title = '') {
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title><?= $pageTitle ?></title>
+    
+    <!-- Dynamic Favicon (Ganti Logo XAMPP) -->
+    <?php if($faviconImg): ?>
+        <link rel="icon" type="image/png" href="<?= $faviconImg ?>">
+    <?php else: ?>
+        <link rel="icon" href="data:,"> <!-- Blank icon to prevent XAMPP default -->
+    <?php endif; ?>
+
     <?php include __DIR__ . '/../assets/assets.php'; ?>
+    
     <style>
         /* Toast Animation */
         @keyframes slideInRight { from { transform: translateX(100%); opacity: 0; } to { transform: translateX(0); opacity: 1; } }
         @keyframes fadeOut { from { opacity: 1; } to { opacity: 0; } }
         .toast-enter { animation: slideInRight 0.3s ease-out forwards; }
         .toast-exit { animation: fadeOut 0.3s ease-out forwards; }
+        
+        /* Mobile Menu Transition */
+        #mobile-menu {
+            transition: max-height 0.4s ease-in-out, opacity 0.4s ease-in-out;
+            max-height: 0;
+            opacity: 0;
+            overflow: hidden;
+        }
+        #mobile-menu.open {
+            max-height: 500px; /* Cukup tinggi untuk konten menu */
+            opacity: 1;
+        }
     </style>
 </head>
 <body class="flex flex-col min-h-screen bg-pink-50 font-sans">
-    <div id="toast-container" class="fixed top-24 right-4 z-[60] space-y-4"></div>
+    <div id="toast-container" class="fixed top-24 right-4 z-[70] space-y-4"></div>
     
-    <!-- Navbar User Biasa -->
+    <!-- Navbar -->
     <nav class="bg-white/80 backdrop-blur-md fixed w-full z-50 border-b border-pink-100 transition-all duration-300 shadow-sm">
         <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
             <div class="flex justify-between h-20 items-center">
-                <div class="flex-shrink-0 flex items-center">
-                    <a href="<?= BASE_URL ?>" class="font-serif text-2xl font-bold text-primary tracking-wide hover:opacity-80 transition">
-                        <?= $siteName ?>
+                
+                <!-- Logo Section -->
+                <div class="flex-shrink-0 flex items-center gap-2">
+                    <!-- Hamburger Button (Mobile Only) -->
+                    <button onclick="toggleMobileMenu()" class="md:hidden text-gray-600 hover:text-primary focus:outline-none p-2 rounded-lg hover:bg-pink-50 mr-2">
+                        <i class="fas fa-bars text-xl" id="hamburger-icon"></i>
+                    </button>
+
+                    <a href="<?= BASE_URL ?>" class="flex items-center gap-2 group">
+                        <?php if($logoImg): ?>
+                            <!-- Logo Image -->
+                            <img src="<?= $logoImg ?>" alt="Logo" class="h-10 w-auto object-contain group-hover:opacity-90 transition">
+                        <?php else: ?>
+                            <!-- Logo Text (Fallback) -->
+                            <span class="font-serif text-2xl font-bold text-primary tracking-wide group-hover:opacity-80 transition"><?= $siteName ?></span>
+                        <?php endif; ?>
                     </a>
                 </div>
+
+                <!-- Desktop Menu -->
                 <div class="hidden md:flex space-x-8 items-center">
-                    <a href="<?= BASE_URL ?>" class="text-gray-600 hover:text-primary font-medium transition">Home</a>
-                    <a href="<?= BASE_URL ?>/products" class="text-gray-600 hover:text-primary font-medium transition">Katalog</a>
-                    <!-- Menu About Us Ditambahkan Disini -->
-                    <a href="<?= BASE_URL ?>/about" class="text-gray-600 hover:text-primary font-medium transition">About Us</a>
+                    <a href="<?= BASE_URL ?>" class="text-gray-600 hover:text-primary font-medium transition relative group">
+                        Home
+                        <span class="absolute -bottom-1 left-0 w-0 h-0.5 bg-primary transition-all group-hover:w-full"></span>
+                    </a>
+                    <a href="<?= BASE_URL ?>/products" class="text-gray-600 hover:text-primary font-medium transition relative group">
+                        Katalog
+                        <span class="absolute -bottom-1 left-0 w-0 h-0.5 bg-primary transition-all group-hover:w-full"></span>
+                    </a>
+                    <a href="<?= BASE_URL ?>/about" class="text-gray-600 hover:text-primary font-medium transition relative group">
+                        About Us
+                        <span class="absolute -bottom-1 left-0 w-0 h-0.5 bg-primary transition-all group-hover:w-full"></span>
+                    </a>
                     
                     <?php if(isset($_SESSION['user'])): ?>
-                        <a href="<?= BASE_URL ?>/profile" class="text-gray-600 hover:text-primary font-medium transition">Profil Saya</a>
+                        <a href="<?= BASE_URL ?>/profile" class="text-gray-600 hover:text-primary font-medium transition relative group">
+                            Profil Saya
+                            <span class="absolute -bottom-1 left-0 w-0 h-0.5 bg-primary transition-all group-hover:w-full"></span>
+                        </a>
                     <?php endif; ?>
                 </div>
-                <div class="flex items-center space-x-4">
+
+                <!-- Right Icons (Cart & Auth) -->
+                <div class="flex items-center space-x-3">
                     <a href="<?= BASE_URL ?>/cart" class="relative p-2 text-gray-600 hover:text-primary transition group">
                         <i class="fas fa-shopping-cart text-xl"></i>
                         <span id="cart-badge" class="<?= (function_exists('getCartCount') && getCartCount() > 0) ? '' : 'hidden' ?> absolute top-0 right-0 inline-flex items-center justify-center px-1.5 py-0.5 text-[10px] font-bold leading-none text-white transform translate-x-1/4 -translate-y-1/4 bg-primary rounded-full shadow-sm">
                             <?= function_exists('getCartCount') ? getCartCount() : 0 ?>
                         </span>
                     </a>
-                    <?php if(isset($_SESSION['user'])): ?>
-                        <a href="<?= BASE_URL ?>/logout" class="text-xs text-red-500 font-bold ml-2 border border-red-200 px-4 py-2 rounded-full hover:bg-red-50 transition flex items-center gap-2">
-                            Logout <i class="fas fa-sign-out-alt"></i>
-                        </a>
-                    <?php else: ?>
-                        <a href="<?= BASE_URL ?>/login" class="text-sm font-bold bg-primary text-white px-5 py-2 rounded-full hover:bg-pink-700 transition shadow-lg shadow-pink-200">
-                            Login <i class="fas fa-sign-in-alt ml-1"></i>
-                        </a>
-                    <?php endif; ?>
+                    
+                    <div class="hidden md:block">
+                        <?php if(isset($_SESSION['user'])): ?>
+                            <a href="<?= BASE_URL ?>/logout" class="text-xs text-red-500 font-bold ml-2 border border-red-200 px-4 py-2 rounded-full hover:bg-red-50 transition flex items-center gap-2">
+                                Logout <i class="fas fa-sign-out-alt"></i>
+                            </a>
+                        <?php else: ?>
+                            <a href="<?= BASE_URL ?>/login" class="text-sm font-bold bg-primary text-white px-5 py-2 rounded-full hover:bg-pink-700 transition shadow-lg shadow-pink-200">
+                                Login <i class="fas fa-sign-in-alt ml-1"></i>
+                            </a>
+                        <?php endif; ?>
+                    </div>
                 </div>
             </div>
         </div>
+
+        <!-- Mobile Menu Dropdown -->
+        <div id="mobile-menu" class="md:hidden bg-white border-b border-pink-100 shadow-lg">
+            <div class="px-4 pt-2 pb-6 space-y-2">
+                <a href="<?= BASE_URL ?>" class="block px-3 py-3 rounded-lg text-base font-medium text-gray-700 hover:text-primary hover:bg-pink-50 transition">
+                    <i class="fas fa-home w-6 text-center mr-2 text-pink-300"></i> Home
+                </a>
+                <a href="<?= BASE_URL ?>/products" class="block px-3 py-3 rounded-lg text-base font-medium text-gray-700 hover:text-primary hover:bg-pink-50 transition">
+                    <i class="fas fa-box-open w-6 text-center mr-2 text-pink-300"></i> Katalog Produk
+                </a>
+                <a href="<?= BASE_URL ?>/about" class="block px-3 py-3 rounded-lg text-base font-medium text-gray-700 hover:text-primary hover:bg-pink-50 transition">
+                    <i class="fas fa-info-circle w-6 text-center mr-2 text-pink-300"></i> About Us
+                </a>
+                
+                <?php if(isset($_SESSION['user'])): ?>
+                    <a href="<?= BASE_URL ?>/profile" class="block px-3 py-3 rounded-lg text-base font-medium text-gray-700 hover:text-primary hover:bg-pink-50 transition">
+                        <i class="fas fa-user w-6 text-center mr-2 text-pink-300"></i> Profil Saya
+                    </a>
+                    <div class="border-t border-gray-100 my-2 pt-2"></div>
+                    <a href="<?= BASE_URL ?>/logout" class="block px-3 py-3 rounded-lg text-base font-medium text-red-500 hover:bg-red-50 transition">
+                        <i class="fas fa-sign-out-alt w-6 text-center mr-2"></i> Logout
+                    </a>
+                <?php else: ?>
+                    <div class="border-t border-gray-100 my-2 pt-2"></div>
+                    <a href="<?= BASE_URL ?>/login" class="block px-3 py-3 rounded-lg text-base font-bold text-center bg-primary text-white shadow-md hover:bg-pink-700 transition">
+                        Login Sekarang
+                    </a>
+                <?php endif; ?>
+            </div>
+        </div>
     </nav>
+    
     <main class="flex-grow pt-24 pb-12">
+    
+    <!-- JavaScript Toggle Mobile Menu -->
+    <script>
+        function toggleMobileMenu() {
+            const menu = document.getElementById('mobile-menu');
+            const icon = document.getElementById('hamburger-icon');
+            
+            if (menu.classList.contains('open')) {
+                menu.classList.remove('open');
+                icon.classList.remove('fa-times');
+                icon.classList.add('fa-bars');
+            } else {
+                menu.classList.add('open');
+                icon.classList.remove('fa-bars');
+                icon.classList.add('fa-times');
+            }
+        }
+    </script>
+
     <!-- Flash Message Logic User -->
     <?php if (function_exists('getFlash') && ($flash = getFlash())): ?>
         <div class="max-w-7xl mx-auto px-4 mt-4 animate-fade-in-down">
@@ -81,13 +187,21 @@ function renderHeader($title = '') {
 
 function renderFooter() {
     $siteName = function_exists('getSetting') ? getSetting('site_name') : 'Septika';
+    // Fallback Logo untuk Footer jika ingin pakai logo gambar juga (opsional)
+    $logoImg = function_exists('getSetting') ? getSetting('site_logo') : '';
 ?>
     </main>
     <footer class="bg-white border-t border-pink-100 mt-auto relative z-10">
         <div class="max-w-7xl mx-auto py-10 px-4">
             <div class="grid grid-cols-1 md:grid-cols-3 gap-8 mb-8 text-center md:text-left">
                 <div>
-                    <h3 class="font-serif text-xl font-bold text-primary mb-2"><?= $siteName ?></h3>
+                    <!-- Logo di Footer -->
+                    <div class="flex items-center justify-center md:justify-start gap-2 mb-3">
+                        <?php if($logoImg): ?>
+                            <img src="<?= $logoImg ?>" alt="Logo" class="h-8 w-auto">
+                        <?php endif; ?>
+                        <h3 class="font-serif text-xl font-bold text-primary"><?= $siteName ?></h3>
+                    </div>
                     <p class="text-sm text-gray-500">Menyediakan souvenir aesthetic terbaik untuk momen spesial Anda.</p>
                 </div>
                 <div>
@@ -143,6 +257,8 @@ function renderFooter() {
    ========================== */
 function renderAdminSidebar($title = '', $activePage = 'dashboard') {
     $siteName = function_exists('getSetting') ? (getSetting('site_logo_text') ?: 'Septika Admin') : 'Septika Admin';
+    // Admin juga butuh favicon yang benar
+    $faviconImg = function_exists('getSetting') ? getSetting('site_favicon') : '';
 ?>
 <!DOCTYPE html>
 <html lang="id">
@@ -150,6 +266,14 @@ function renderAdminSidebar($title = '', $activePage = 'dashboard') {
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title><?= $title ?> - Admin Panel</title>
+    
+    <!-- Admin Favicon -->
+    <?php if($faviconImg): ?>
+        <link rel="icon" type="image/png" href="<?= $faviconImg ?>">
+    <?php else: ?>
+        <link rel="icon" href="data:,">
+    <?php endif; ?>
+
     <?php include __DIR__ . '/../assets/assets.php'; ?>
 </head>
 <body class="bg-gray-50 font-sans text-gray-800">

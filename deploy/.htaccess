@@ -1,0 +1,20 @@
+Options -MultiViews
+RewriteEngine On
+
+# 1. Paksa HTTPS (Opsional tapi direkomendasikan untuk Midtrans)
+# RewriteCond %{HTTPS} off
+# RewriteRule ^(.*)$ https://%{HTTP_HOST}%{REQUEST_URI} [L,R=301]
+
+# 2. Mencegah akses langsung ke folder sensitif
+RewriteRule ^(config|includes|system)/ - [F,L]
+
+# 3. Routing Ajaib
+# Mengubah domain.com/products menjadi index.php?route=products
+RewriteCond %{REQUEST_FILENAME} !-f
+RewriteCond %{REQUEST_FILENAME} !-d
+RewriteRule ^([^/]+)/?$ index.php?route=$1 [L,QSA]
+
+# 4. Handle Sub-actions (contoh: cart-add)
+RewriteCond %{REQUEST_FILENAME} !-f
+RewriteCond %{REQUEST_FILENAME} !-d
+RewriteRule ^([^/]+)/([^/]+)/?$ index.php?route=$1&action=$2 [L,QSA]

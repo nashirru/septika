@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Resi Pengiriman</title>
+    <style>
+        @page { margin: 2mm; }
+        body { font-family: sans-serif; font-size: 10pt; margin: 0; padding: 5px; }
+        .font-large { font-size: 12pt; }
+        .font-bold { font-weight: bold; }
+        table { width: 100%; border-collapse: collapse; }
+        td { vertical-align: top; }
+        .border-box { border: 2px solid #000; padding: 5px; }
+        .divider { border-bottom: 1px solid #000; margin: 5px 0; }
+    </style>
+</head>
+<body>
+    <div class="border-box">
+        <!-- PENGIRIM -->
+        <div style="margin-bottom: 10px;">
+            <span class="font-large font-bold">From: {{NAMA_PENGIRIM}}</span><br>
+            <span>{{HP_PENGIRIM}}</span>
+        </div>
+        
+        <div class="divider"></div>
+        
+        <!-- PENERIMA -->
+        <div style="margin: 10px 0;">
+            <table cellpadding="2">
+                <tr>
+                    <td width="20%"><strong>To:</strong></td>
+                    <td width="80%" class="font-large font-bold">{{PENERIMA_NAMA}}</td>
+                </tr>
+                <tr>
+                    <td><strong>Telp:</strong></td>
+                    <td class="font-bold">{{PENERIMA_HP}}</td>
+                </tr>
+                <tr>
+                    <td><strong>Addr:</strong></td>
+                    <td>{{PENERIMA_ALAMAT}}</td>
+                </tr>
+            </table>
+        </div>
+
+        <div class="divider"></div>
+
+        <!-- ORDER INFO -->
+        <div style="text-align: right; margin-bottom: 5px;">
+            <strong>INV: {{ORDER_NUMBER}}</strong>
+        </div>
+
+        <!-- ITEMS -->
+        <table style="width: 100%; border: 1px solid #eee;">
+            <thead>
+                <tr style="background-color: #f0f0f0;">
+                    <th style="text-align: left; font-size: 8pt; padding: 3px;">No</th>
+                    <th style="text-align: left; font-size: 8pt; padding: 3px;">Produk</th>
+                    <th style="text-align: center; font-size: 8pt; padding: 3px;">Qty</th>
+                </tr>
+            </thead>
+            <tbody>
+                {{PRODUK_ITEMS}}
+            </tbody>
+        </table>
+
+        <div style="margin-top: 15px; font-size: 8pt; text-align: center; font-style: italic;">
+            Mohon videokan saat unboxing paket.
+        </div>
+    </div>
+</body>
+</html>

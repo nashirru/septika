@@ -2,3 +2,57 @@
 2025-12-22 14:43:49 - IP Pengunjung: ::1
 2025-12-22 14:43:50 - Init Error (Wajar jika akses manual browser): Midtrans API is returning API error. HTTP status code: 404 API response: 
 2025-12-22 14:46:20 - Tes Akses Browser Berhasil. Menunggu data POST dari Midtrans.
+[2025-12-24 20:34:59] ==========================================
+[2025-12-24 20:34:59] Incoming Notification Hit!
+[2025-12-24 20:34:59] DB Config loaded from: C:\xampp\htdocs\septika\pages\payment/../../config/db.php
+[2025-12-24 20:34:59] Midtrans Config loaded.
+[2025-12-24 20:34:59] Raw Payload: {"status_message":"midtrans payment notification","status_code":"201","gross_amount":"15000.00","payment_type":"dana","order_id":"SPTK251224002-5913","transaction_id":"A120251224133502SRbyiKH3WjID","transaction_status":"pending","merchant_id":"G691710666","currency":"IDR","transaction_time":"2025-12-24 20:35:02","signature_key":"2463ec1c9cd7fbda30e0ea88d30fd28a740e3da00989afbd12f1a1db2b6bfdfa557755696dcd8d5770cf2f9e4e76e6fce8d145f77e88e20543be0c7ce6a60878","expiry_time":"2025-12-24 20:50:02","fraud_status":"accept"}
+[2025-12-24 20:34:59] Processing Order ID: SPTK251224002-5913 | Status: pending
+[2025-12-24 20:34:59] Suffix detected. Clean Invoice: SPTK251224002
+[2025-12-24 20:34:59] Order Found in DB. ID: 37, Current Status: pending
+[2025-12-24 20:34:59] SUCCESS: Database updated to 'pending'
+[2025-12-24 20:35:03] ==========================================
+[2025-12-24 20:35:03] Incoming Notification Hit!
+[2025-12-24 20:35:03] DB Config loaded from: C:\xampp\htdocs\septika\pages\payment/../../config/db.php
+[2025-12-24 20:35:03] Midtrans Config loaded.
+[2025-12-24 20:35:03] Raw Payload: {"status_message":"midtrans payment notification","status_code":"200","gross_amount":"15000.00","payment_type":"dana","order_id":"SPTK251224002-5913","transaction_id":"A120251224133502SRbyiKH3WjID","transaction_status":"settlement","merchant_id":"G691710666","currency":"IDR","transaction_time":"2025-12-24 20:35:02","signature_key":"c2814083bae068864e1d1f968d1a850b14819692bada64c84298c5c2e2d40f18a3e80f6f7a1a940346bb2d4404d49026cb766a07cf9d7d10269c992ccfeb4e53","settlement_time":"2025-12-24 20:35:08","expiry_time":"2025-12-24 20:50:02","fraud_status":"accept"}
+[2025-12-24 20:35:03] Processing Order ID: SPTK251224002-5913 | Status: settlement
+[2025-12-24 20:35:03] Suffix detected. Clean Invoice: SPTK251224002
+[2025-12-24 20:35:03] Order Found in DB. ID: 37, Current Status: pending
+[2025-12-24 20:35:03] SUCCESS: Database updated to 'paid'
+[2025-12-24 20:35:45] ==========================================
+[2025-12-24 20:35:45] Incoming Notification Hit!
+[2025-12-24 20:35:45] DB Config loaded from: C:\xampp\htdocs\septika\pages\payment/../../config/db.php
+[2025-12-24 20:35:45] Midtrans Config loaded.
+[2025-12-24 20:35:45] Raw Payload: {"status_message":"midtrans payment notification","status_code":"201","gross_amount":"15000.00","payment_type":"dana","order_id":"SPTK251224003-9841","transaction_id":"A120251224133549F092CoguVwID","transaction_status":"pending","merchant_id":"G691710666","currency":"IDR","transaction_time":"2025-12-24 20:35:49","signature_key":"15288ae2a0d24f682a69b014fe66eed5ad66ac649b9f943ef07cd324bf859c13053f7b9a7162f153f1a36bc88beba803d6afb5b03d3472752d66bc61535ef5c4","expiry_time":"2025-12-24 20:50:49","fraud_status":"accept"}
+[2025-12-24 20:35:45] Processing Order ID: SPTK251224003-9841 | Status: pending
+[2025-12-24 20:35:45] Suffix detected. Clean Invoice: SPTK251224003
+[2025-12-24 20:35:45] Order Found in DB. ID: 38, Current Status: pending
+[2025-12-24 20:35:45] SUCCESS: Database updated to 'pending'
+[2025-12-24 20:35:48] ==========================================
+[2025-12-24 20:35:48] Incoming Notification Hit!
+[2025-12-24 20:35:48] DB Config loaded from: C:\xampp\htdocs\septika\pages\payment/../../config/db.php
+[2025-12-24 20:35:48] Midtrans Config loaded.
+[2025-12-24 20:35:48] Raw Payload: {"status_message":"midtrans payment notification","status_code":"200","gross_amount":"15000.00","payment_type":"dana","order_id":"SPTK251224003-9841","transaction_id":"A120251224133549F092CoguVwID","transaction_status":"settlement","merchant_id":"G691710666","currency":"IDR","transaction_time":"2025-12-24 20:35:49","signature_key":"531aa4a2cd01e86eb88e1e86a72c8981739b4f027b70d9af377b285e9b15dcaf86e294e91a0612e0bd90ebe81f3b487035b382c4bb5b90d8331e56164555d21c","settlement_time":"2025-12-24 20:35:53","expiry_time":"2025-12-24 20:50:49","fraud_status":"accept"}
+[2025-12-24 20:35:48] Processing Order ID: SPTK251224003-9841 | Status: settlement
+[2025-12-24 20:35:48] Suffix detected. Clean Invoice: SPTK251224003
+[2025-12-24 20:35:48] Order Found in DB. ID: 38, Current Status: pending
+[2025-12-24 20:35:48] SUCCESS: Database updated to 'paid'
+[2025-12-25 00:30:35] ==========================================
+[2025-12-25 00:30:35] Incoming Notification Hit!
+[2025-12-25 00:30:35] DB Config loaded from: C:\xampp\htdocs\septika\pages\payment/../../config/db.php
+[2025-12-25 00:30:35] Midtrans Config loaded.
+[2025-12-25 00:30:35] Raw Payload: {"transaction_time":"2025-12-25 00:30:34","transaction_status":"pending","transaction_id":"7e459dc2-65f1-4098-84b5-42aafa765b6a","status_message":"midtrans payment notification","status_code":"201","signature_key":"31b8bd37ff51ab9cd310433380546bd82ba3c2bc71161a8b6fc6850ec57391a756d93627bf12a92c34af15e62fcab637815cce9ca9d0c0b23ea6dd96e988d412","reference_id":"A120251224173034pZmYyJCaXBID-1","payment_type":"shopeepay","order_id":"SPTK251225001-3607","merchant_id":"G691710666","gross_amount":"185000.00","fraud_status":"accept","expiry_time":"2025-12-25 00:45:34","customer_details":{"phone":"+1(652)5965007","full_name":"Mollie Knox","email":"guest@septika.com"},"currency":"IDR"}
+[2025-12-25 00:30:35] Processing Order ID: SPTK251225001-3607 | Status: pending
+[2025-12-25 00:30:35] Suffix detected. Clean Invoice: SPTK251225001
+[2025-12-25 00:30:35] Order Found in DB. ID: 39, Current Status: pending
+[2025-12-25 00:30:35] SUCCESS: Database updated to 'pending'
+[2025-12-25 00:30:38] ==========================================
+[2025-12-25 00:30:38] Incoming Notification Hit!
+[2025-12-25 00:30:38] DB Config loaded from: C:\xampp\htdocs\septika\pages\payment/../../config/db.php
+[2025-12-25 00:30:38] Midtrans Config loaded.
+[2025-12-25 00:30:38] Raw Payload: {"transaction_time":"2025-12-25 00:30:34","transaction_status":"settlement","transaction_id":"7e459dc2-65f1-4098-84b5-42aafa765b6a","status_message":"midtrans payment notification","status_code":"200","signature_key":"e9615d5c851c8dd3483d52c6af8dd6edda2debb8e1c8faaf5555823ac636a588fdfed09c057fa2efdacf9c0cfefaf7c3d7117e030c6e7debb678e75afb198e16","shopeepay_reference_number":"699699633732248584","settlement_time":"2025-12-25 00:30:37","reference_id":"A120251224173034pZmYyJCaXBID-1","payment_type":"shopeepay","order_id":"SPTK251225001-3607","merchant_id":"G691710666","gross_amount":"185000.00","fraud_status":"accept","expiry_time":"2025-12-25 00:45:34","customer_details":{"phone":"+1(652)5965007","full_name":"Mollie Knox","email":"guest@septika.com"},"currency":"IDR"}
+[2025-12-25 00:30:38] Processing Order ID: SPTK251225001-3607 | Status: settlement
+[2025-12-25 00:30:38] Suffix detected. Clean Invoice: SPTK251225001
+[2025-12-25 00:30:38] Order Found in DB. ID: 39, Current Status: pending
+[2025-12-25 00:30:38] SUCCESS: Database updated to 'paid'

@@ -24,7 +24,7 @@ class System {
             case 'products': return 'pages/products/products.php';
             case 'cart': return 'pages/cart/cart.php';
             case 'about': return 'pages/about/about.php';
-            case 'cart-add': return 'upload/upload.php';
+            case 'cart-add': return 'pages/cart/add.php'; 
             
             // User Features
             case 'checkout': return 'pages/checkout/checkout.php';
@@ -35,20 +35,21 @@ class System {
             case 'payment-finish': return 'pages/payment/finish.php';
             case 'payment-unfinish': return 'pages/payment/unfinish.php';
             case 'payment-error': return 'pages/payment/error.php';
-            
-            // --- NEW: ROUTE KHUSUS NOTIFIKASI MIDTRANS ---
             case 'payment-notification': return 'pages/payment/notification.php';
-
-            // Auth Routes
-            case 'login': return 'login/login.php';
-            case 'register': return 'login/register.php';
-            case 'logout': return 'logout.php';
 
             // Admin Routes
             case 'admin': return 'admin/dashboard.php';
             case 'admin-products': return 'admin/products/products.php';
             case 'admin-settings': return 'admin/settings/settings.php';
             case 'admin-orders': return 'admin/orders/orders.php';
+            
+            // --- NEW: ROUTE CETAK RESI ---
+            case 'admin-print-resi': return 'admin/orders/print_resi.php';
+
+            // Auth Routes
+            case 'login': return 'login/login.php';
+            case 'register': return 'login/register.php';
+            case 'logout': return 'logout.php';
 
             default: return 'pages/home/home.php';
         }

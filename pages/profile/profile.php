@@ -2,56 +2,47 @@
 // pages/profile/profile.php
 requireLogin();
 
-// --- PERBAIKAN PATH CONFIG MIDTRANS ---
-// Script akan mencari midtrans_config.php di folder 'config/' dulu, baru di root.
+// Load Config
 if (file_exists(__DIR__ . '/../../config/midtrans_config.php')) {
     require_once __DIR__ . '/../../config/midtrans_config.php';
 } elseif (file_exists(__DIR__ . '/../../midtrans_config.php')) {
     require_once __DIR__ . '/../../midtrans_config.php';
-} else {
-    // Stop jika file benar-benar tidak ada
-    die("Error Critical: File midtrans_config.php tidak ditemukan. Pastikan file ada di folder 'config/'.");
 }
 
 $user = $_SESSION['user'];
 $userId = $user['id'];
 
-// --- Get Settings for WA ---
+// --- Settings WA ---
 $adminPhone = getSetting('contact_phone'); 
 $waNumber = preg_replace('/^0/', '62', preg_replace('/[^0-9]/', '', $adminPhone));
-$waTemplateRaw = getSetting('wa_template') ?: 'Halo Admin, saya ingin bertanya mengenai pesanan {invoice}.';
+$waTemplateRaw = getSetting('wa_template') ?: 'Halo Admin, pesanan {invoice} statusnya bagaimana?';
 $waLabel = getSetting('wa_btn_label') ?: 'Hubungi Admin';
 
-// --- LOGIC: Handle Actions (Check Status, Complete Order, etc) ---
+// --- AJAX HANDLER FOR SILENT CHECK ---
+if (isset($_GET['action']) && $_GET['action'] == 'silent_check' && isset($_GET['order_id'])) {
+    // Ini endpoint rahasia untuk JS mengecek status tanpa reload halaman penuh
+    header('Content-Type: application/json');
+    $oId = (int)$_GET['order_id'];
+    $o = getOrderDetails($oId);
+    echo json_encode(['status' => $o['status']]);
+    exit;
+}
 
+// --- LOGIC: Handle Actions ---
 if (isset($_GET['action']) && isset($_GET['order_id'])) {
     $orderId = (int)$_GET['order_id'];
     $orderDetails = getOrderDetails($orderId);
     
     if ($orderDetails && $orderDetails['user_id'] == $userId) {
         
-        // A. LOGIKA BARU: CEK STATUS KE MIDTRANS (Manual Trigger)
-        if ($_GET['action'] == 'check_status') {
-            try {
-                // Panggil API Midtrans untuk cek status transaksi real-time
-                $status = \Midtrans\Transaction::status($orderId);
-                $transaction = $status->transaction_status;
-                $type = $status->payment_type;
-                $midtransId = $status->transaction_id;
-                
-                // Update Database menggunakan fungsi yang sama dengan notifikasi
-                // (Pastikan fungsi updateOrderStatusMidtrans ada di functions.php)
-                updateOrderStatusMidtrans($orderId, $transaction, $type, $midtransId);
-                
-                setFlash("Status pembayaran berhasil diperbarui: " . strtoupper($transaction), "success");
-            } catch (\Exception $e) {
-                // Jika error (misal belum ada transaksi di Midtrans), biarkan saja
-                setFlash("Belum ada data transaksi atau status tidak berubah.", "warning");
-            }
+        // A. Batalkan Pesanan
+        if ($_GET['action'] == 'cancel' && $orderDetails['status'] == 'pending') {
+            updateOrderStatus($orderId, 'cancelled');
+            setFlash("Pesanan berhasil dibatalkan.", "success");
             redirect('/profile');
         }
 
-        // B. Logika Selesaikan Pesanan (Diterima)
+        // B. Terima Pesanan
         if ($_GET['action'] == 'complete' && $orderDetails['status'] == 'shipped') {
             updateOrderStatus($orderId, 'completed');
             setFlash("Terima kasih! Pesanan selesai.", "success");
@@ -60,15 +51,13 @@ if (isset($_GET['action']) && isset($_GET['order_id'])) {
     }
 }
 
-// 2. Update Password
+// Update Password Logic
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['update_password'])) {
     $oldPass = $_POST['old_password'];
     $newPass = $_POST['new_password'];
-    
     global $conn;
     $q = $conn->query("SELECT password FROM users WHERE id = $userId");
     $currUser = $q->fetch_assoc();
-    
     if (password_verify($oldPass, $currUser['password'])) {
         $newHash = password_hash($newPass, PASSWORD_DEFAULT);
         $conn->query("UPDATE users SET password = '$newHash' WHERE id = $userId");
@@ -79,7 +68,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['update_password'])) {
     redirect('/profile');
 }
 
-// 3. Delete Address
+// Delete Address
 if (isset($_GET['del_addr'])) {
     global $conn;
     $addrId = (int)$_GET['del_addr'];
@@ -88,16 +77,22 @@ if (isset($_GET['del_addr'])) {
     redirect('/profile');
 }
 
-// --- Fetch Data ---
 $addresses = getUserAddresses($userId);
 $orders = getUserOrders($userId);
+
+// Cek order pending untuk JS
+$pendingOrderIds = [];
+foreach($orders as $o) {
+    if($o['status'] == 'pending') {
+        $pendingOrderIds[] = $o['id'];
+    }
+}
 
 renderHeader('Profil Saya');
 ?>
 
 <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 md:py-12">
-    
-    <!-- Profile Header -->
+    <!-- Header Profile -->
     <div class="flex flex-col md:flex-row items-center gap-6 mb-10 animate-fade-in-up">
         <div class="relative group">
             <div class="w-20 h-20 md:w-24 md:h-24 bg-gray-100 rounded-full flex items-center justify-center text-gray-400 text-3xl md:text-4xl border-4 border-white shadow-lg overflow-hidden">
@@ -117,23 +112,17 @@ renderHeader('Profil Saya');
         <div class="lg:w-64 flex-shrink-0">
             <div class="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden sticky top-24">
                 <nav class="flex lg:flex-col overflow-x-auto lg:overflow-visible" id="profileTabs">
-                    <button onclick="switchTab('orders')" class="tab-btn active flex items-center gap-3 px-6 py-4 text-sm font-bold text-gray-600 hover:bg-pink-50 hover:text-primary transition-all whitespace-nowrap border-b lg:border-b-0 lg:border-l-4 border-transparent w-full text-left">
-                        <i class="fas fa-shopping-bag w-5 text-center"></i>
-                        Pesanan Saya
+                    <button onclick="switchTab('orders')" class="tab-btn active w-full text-left px-6 py-4 text-sm font-bold text-gray-600 hover:bg-pink-50 border-b lg:border-l-4 border-transparent flex gap-3 items-center transition-all">
+                        <i class="fas fa-shopping-bag w-5 text-center"></i> Pesanan Saya
                     </button>
-                    <button onclick="switchTab('addresses')" class="tab-btn flex items-center gap-3 px-6 py-4 text-sm font-bold text-gray-600 hover:bg-pink-50 hover:text-primary transition-all whitespace-nowrap border-b lg:border-b-0 lg:border-l-4 border-transparent w-full text-left">
-                        <i class="fas fa-map-marker-alt w-5 text-center"></i>
-                        Atur Alamat
+                    <button onclick="switchTab('addresses')" class="tab-btn w-full text-left px-6 py-4 text-sm font-bold text-gray-600 hover:bg-pink-50 border-b lg:border-l-4 border-transparent flex gap-3 items-center transition-all">
+                        <i class="fas fa-map-marker-alt w-5 text-center"></i> Atur Alamat
                     </button>
-                    <button onclick="switchTab('credentials')" class="tab-btn flex items-center gap-3 px-6 py-4 text-sm font-bold text-gray-600 hover:bg-pink-50 hover:text-primary transition-all whitespace-nowrap border-b lg:border-b-0 lg:border-l-4 border-transparent w-full text-left">
-                        <i class="fas fa-key w-5 text-center"></i>
-                        Kredensial
+                    <button onclick="switchTab('credentials')" class="tab-btn w-full text-left px-6 py-4 text-sm font-bold text-gray-600 hover:bg-pink-50 border-b lg:border-l-4 border-transparent flex gap-3 items-center transition-all">
+                        <i class="fas fa-key w-5 text-center"></i> Kredensial
                     </button>
-                    
-                    <!-- Link WA Umum -->
-                    <a href="https://wa.me/<?= $waNumber ?>" target="_blank" class="flex items-center gap-3 px-6 py-4 text-sm font-bold text-gray-600 hover:bg-green-50 hover:text-green-600 transition-all whitespace-nowrap border-b lg:border-b-0 lg:border-l-4 border-transparent w-full text-left">
-                        <i class="fab fa-whatsapp w-5 text-center text-lg"></i>
-                        <?= $waLabel ?>
+                    <a href="https://wa.me/<?= $waNumber ?>" target="_blank" class="w-full text-left px-6 py-4 text-sm font-bold text-gray-600 hover:bg-green-50 flex gap-3 items-center transition-all">
+                        <i class="fab fa-whatsapp w-5 text-center text-lg"></i> <?= $waLabel ?>
                     </a>
                 </nav>
             </div>
@@ -142,15 +131,16 @@ renderHeader('Profil Saya');
         <!-- Content Area -->
         <div class="flex-1 min-h-[500px]">
             
-            <!-- SECTION 1: PESANAN SAYA -->
+            <!-- TAB 1: PESANAN SAYA -->
             <div id="tab-orders" class="tab-content block space-y-6">
                 <h2 class="text-xl font-bold text-gray-800 mb-6 flex items-center gap-2">
                     <i class="fas fa-box-open text-primary"></i> Riwayat Pesanan
                 </h2>
+                
+                <!-- NOTE: Banner loading "Sistem sedang mengecek..." SUDAH DIHAPUS sesuai permintaan -->
 
                 <?php if(empty($orders)): ?>
                     <div class="bg-white rounded-2xl p-10 text-center border border-dashed border-gray-200">
-                        <div class="text-gray-200 text-5xl mb-4"><i class="fas fa-shopping-basket"></i></div>
                         <p class="text-gray-500 font-medium">Belum ada pesanan aktif.</p>
                         <a href="<?= BASE_URL ?>/products" class="mt-4 inline-block text-primary font-bold hover:underline">Mulai Belanja &rarr;</a>
                     </div>
@@ -158,119 +148,112 @@ renderHeader('Profil Saya');
                     <div class="space-y-4">
                         <?php foreach($orders as $order): 
                             $details = getOrderDetails($order['id']);
+                            $isPO = $details['has_preorder'];
                             
-                            // Status Config
-                            $statusConfig = [
-                                'pending' => ['bg' => 'bg-orange-50', 'text' => 'text-orange-600', 'label' => 'Belum Dibayar'],
-                                'paid' => ['bg' => 'bg-blue-50', 'text' => 'text-blue-600', 'label' => 'Diproses'],
-                                'printed' => ['bg' => 'bg-blue-50', 'text' => 'text-blue-600', 'label' => 'Diproses'],
-                                'packed' => ['bg' => 'bg-indigo-50', 'text' => 'text-indigo-600', 'label' => 'Dikemas'],
-                                'shipped' => ['bg' => 'bg-purple-50', 'text' => 'text-purple-600', 'label' => 'Dikirim'],
-                                'completed' => ['bg' => 'bg-green-50', 'text' => 'text-green-600', 'label' => 'Selesai'],
-                                'cancelled' => ['bg' => 'bg-red-50', 'text' => 'text-red-600', 'label' => 'Dibatalkan'],
-                            ];
-                            $s = $statusConfig[$order['status']] ?? $statusConfig['pending'];
-                            
-                            // Generate WA Link
-                            $msg = str_replace('{invoice}', $order['invoice_number'], $waTemplateRaw);
-                            $waMsg = urlencode($msg);
-                            $waLink = "https://wa.me/{$waNumber}?text={$waMsg}";
+                            // LOGIKA STATUS USER
+                            // Jika paid: Cek apakah PO atau Bukan
+                            $labelStatus = '';
+                            $bgStatus = '';
+                            $textStatus = '';
 
-                            // Extract Note Logic
-                            $addrString = $order['shipping_address'];
-                            $noteDisplay = null;
-                            if (preg_match('/\[Catatan Pesanan: (.*?)\]/', $addrString, $matches)) {
-                                $noteDisplay = $matches[1];
+                            switch($order['status']) {
+                                case 'pending': 
+                                    $labelStatus = 'Belum Dibayar'; $bgStatus = 'bg-orange-50'; $textStatus = 'text-orange-600'; break;
+                                case 'paid': 
+                                    if ($isPO) {
+                                        $labelStatus = 'Pre-Order Diproses'; $bgStatus = 'bg-indigo-50'; $textStatus = 'text-indigo-600'; 
+                                    } else {
+                                        $labelStatus = 'Diproses'; $bgStatus = 'bg-blue-50'; $textStatus = 'text-blue-600';
+                                    }
+                                    break;
+                                case 'printed':
+                                    if ($isPO) {
+                                        $labelStatus = 'Pre-Order Diproses'; $bgStatus = 'bg-indigo-50'; $textStatus = 'text-indigo-600'; 
+                                    } else {
+                                        $labelStatus = 'Diproses'; $bgStatus = 'bg-blue-50'; $textStatus = 'text-blue-600';
+                                    }
+                                    break;
+                                case 'packed': $labelStatus = 'Dikemas'; $bgStatus = 'bg-purple-50'; $textStatus = 'text-purple-600'; break;
+                                case 'shipped': $labelStatus = 'Dikirim'; $bgStatus = 'bg-green-50'; $textStatus = 'text-green-600'; break;
+                                case 'completed': $labelStatus = 'Selesai'; $bgStatus = 'bg-gray-100'; $textStatus = 'text-gray-600'; break;
+                                case 'cancelled': $labelStatus = 'Dibatalkan'; $bgStatus = 'bg-red-50'; $textStatus = 'text-red-600'; break;
+                                default: $labelStatus = $order['status']; $bgStatus = 'bg-gray-50'; $textStatus = 'text-gray-600';
                             }
+                            
+                            $waLink = "https://wa.me/{$waNumber}?text=" . urlencode(str_replace('{invoice}', $order['invoice_number'], $waTemplateRaw));
                         ?>
                             <!-- Order Card -->
-                            <div class="bg-white border border-gray-100 rounded-2xl p-5 shadow-sm hover:shadow-md transition relative group">
-                                
-                                <!-- Header Card -->
-                                <div class="flex justify-between items-start mb-4">
-                                    <div class="flex items-center gap-3">
-                                        <div class="p-2 bg-gray-50 rounded-lg text-gray-500">
+                            <div class="bg-white border border-gray-100 rounded-2xl p-5 shadow-sm hover:shadow-md transition relative">
+                                <div class="flex justify-between items-start mb-4 border-b border-gray-50 pb-3">
+                                    <div class="flex gap-3">
+                                        <div class="p-2 bg-gray-50 rounded-lg text-gray-500 h-fit">
                                             <i class="fas fa-receipt"></i>
                                         </div>
                                         <div>
-                                            <p class="text-xs text-gray-400 font-bold uppercase tracking-wider"><?= date('d M Y', strtotime($order['created_at'])) ?></p>
+                                            <p class="text-xs text-gray-400 font-bold uppercase tracking-wider"><?= date('d M Y H:i', strtotime($order['created_at'])) ?></p>
                                             <p class="text-sm font-bold text-gray-900"><?= $order['invoice_number'] ?></p>
                                         </div>
                                     </div>
-                                    <div class="flex items-center gap-3">
-                                        <span class="px-3 py-1 rounded-full text-xs font-bold <?= $s['bg'] ?> <?= $s['text'] ?>">
-                                            <?= $s['label'] ?>
-                                        </span>
-                                        
-                                        <!-- Three Dots Menu -->
-                                        <div class="relative" x-data="{ open: false }">
-                                            <button onclick="toggleMenu('menu-<?= $order['id'] ?>')" class="w-8 h-8 flex items-center justify-center rounded-full text-gray-400 hover:bg-gray-100 hover:text-gray-600 transition">
-                                                <i class="fas fa-ellipsis-v"></i>
-                                            </button>
-                                            <div id="menu-<?= $order['id'] ?>" class="hidden absolute right-0 mt-2 w-48 bg-white rounded-xl shadow-xl border border-gray-100 z-10 py-1 overflow-hidden animate-fade-in-up">
-                                                <a href="<?= $waLink ?>" target="_blank" class="flex items-center gap-2 px-4 py-3 text-sm text-gray-600 hover:bg-gray-50 hover:text-green-600 transition">
-                                                    <i class="fab fa-whatsapp"></i> <?= $waLabel ?>
-                                                </a>
-                                            </div>
-                                        </div>
-                                    </div>
+                                    <span class="px-3 py-1 rounded-full text-xs font-bold <?= $bgStatus ?> <?= $textStatus ?>">
+                                        <?= $labelStatus ?>
+                                    </span>
                                 </div>
-                                
-                                <!-- Note -->
-                                <?php if($noteDisplay): ?>
-                                <div class="mb-4 text-xs text-gray-500 bg-gray-50 p-3 rounded-lg border border-gray-100">
-                                    <p class="font-bold text-primary mb-1"><i class="fas fa-sticky-note"></i> Catatan:</p>
-                                    <p class="font-medium text-gray-800">"<?= htmlspecialchars($noteDisplay) ?>"</p>
-                                </div>
-                                <?php endif; ?>
 
-                                <!-- Items List -->
-                                <div class="border-t border-dashed border-gray-100 py-4 space-y-4">
-                                    <?php foreach($details['items'] as $item): 
-                                        $prodData = getProductById($item['product_id']);
-                                        $imgSrc = $prodData['image'] ?? 'https://via.placeholder.com/100';
-                                    ?>
+                                <div class="space-y-4 mb-4">
+                                    <?php foreach($details['items'] as $item): ?>
                                         <div class="flex gap-4 items-start">
-                                            <div class="w-16 h-16 bg-gray-100 rounded-lg overflow-hidden flex-shrink-0 border border-gray-200">
-                                                <img src="<?= $imgSrc ?>" alt="<?= $item['product_name'] ?>" class="w-full h-full object-cover">
+                                            <!-- FOTO PRODUK DITAMPILKAN -->
+                                            <div class="w-16 h-16 flex-shrink-0 bg-gray-100 rounded-lg overflow-hidden border border-gray-200">
+                                                <img src="<?= $item['image'] ?? 'https://via.placeholder.com/150' ?>" alt="Product" class="w-full h-full object-cover">
                                             </div>
+
                                             <div class="flex-1">
                                                 <div class="flex justify-between items-start">
-                                                    <h4 class="text-sm font-bold text-gray-800 line-clamp-2"><?= $item['product_name'] ?></h4>
-                                                    <p class="text-sm font-medium text-gray-900 whitespace-nowrap"><?= formatRupiah($item['product_price'] * $item['qty']) ?></p>
+                                                    <div>
+                                                        <h4 class="text-sm font-bold text-gray-800 line-clamp-2"><?= $item['product_name'] ?></h4>
+                                                        <p class="text-xs text-gray-500 mt-1"><?= $item['qty'] ?> x <?= formatRupiah($item['product_price']) ?></p>
+                                                    </div>
+                                                    <span class="font-medium text-gray-900 text-sm"><?= formatRupiah($item['product_price'] * $item['qty']) ?></span>
                                                 </div>
-                                                <p class="text-xs text-gray-500 mt-1"><?= $item['qty'] ?> x <?= formatRupiah($item['product_price']) ?></p>
-                                                <?php if($item['custom_note']): ?>
-                                                    <p class="text-xs text-primary mt-1 flex items-start gap-1">
-                                                        <i class="fas fa-sticky-note mt-0.5"></i> <?= $item['custom_note'] ?>
-                                                    </p>
+
+                                                <!-- NOTE PESANAN DITAMPILKAN (Hanya Note Produk) -->
+                                                <?php if(!empty($item['custom_note'])): ?>
+                                                    <div class="mt-2 text-xs bg-yellow-50 text-yellow-700 p-2 rounded border border-yellow-100 inline-block">
+                                                        <i class="fas fa-pen mr-1"></i> Catatan: <?= htmlspecialchars($item['custom_note']) ?>
+                                                    </div>
+                                                <?php endif; ?>
+                                                
+                                                <?php if(!empty($item['custom_image'])): ?>
+                                                    <div class="mt-1">
+                                                        <a href="<?= BASE_URL ?>/uploads/custom/<?= $item['custom_image'] ?>" target="_blank" class="text-xs text-blue-500 hover:underline"><i class="fas fa-image"></i> Lihat Gambar Custom</a>
+                                                    </div>
                                                 <?php endif; ?>
                                             </div>
                                         </div>
                                     <?php endforeach; ?>
                                 </div>
-
-                                <!-- Footer: Total & Actions -->
-                                <div class="flex justify-between items-center pt-4 mt-2 border-t border-gray-100">
-                                    <div>
+                                
+                                <div class="flex flex-col sm:flex-row justify-between items-center pt-3 border-t border-gray-100 gap-4 sm:gap-0">
+                                    <div class="w-full sm:w-auto">
                                         <p class="text-xs text-gray-400">Total Tagihan</p>
                                         <p class="text-lg font-bold text-gray-900"><?= formatRupiah($order['total_amount']) ?></p>
                                     </div>
                                     
-                                    <div class="flex gap-2">
+                                    <div class="flex gap-2 w-full sm:w-auto justify-end">
                                         <?php if($order['status'] == 'pending'): ?>
-                                            <!-- TOMBOL REFRESH STATUS (BARU) -->
-                                            <a href="?action=check_status&order_id=<?= $order['id'] ?>" class="bg-gray-100 text-gray-600 text-sm px-4 py-2.5 rounded-xl font-bold hover:bg-gray-200 transition flex items-center gap-2" title="Cek Status Pembayaran">
-                                                <i class="fas fa-sync-alt"></i> 
+                                            <a href="?action=cancel&order_id=<?= $order['id'] ?>" onclick="return confirm('Yakin ingin membatalkan pesanan ini?')" class="px-4 py-2 text-xs font-bold text-red-500 hover:bg-red-50 rounded-xl transition border border-transparent hover:border-red-100">
+                                                Batalkan
                                             </a>
-
-                                            <!-- TOMBOL BAYAR -->
-                                            <a href="<?= BASE_URL ?>/pay?order_id=<?= $order['id'] ?>" class="bg-primary text-white text-sm px-5 py-2.5 rounded-xl font-bold hover:bg-pink-700 transition shadow-lg shadow-pink-200 flex items-center gap-2">
+                                            <a href="<?= BASE_URL ?>/pay?order_id=<?= $order['id'] ?>" class="bg-primary text-white px-5 py-2 rounded-xl text-xs font-bold hover:bg-pink-700 flex items-center gap-2 shadow-lg shadow-pink-200 transition">
                                                 <i class="fas fa-wallet"></i> Bayar
                                             </a>
                                         <?php elseif($order['status'] == 'shipped'): ?>
-                                            <a href="?action=complete&order_id=<?= $order['id'] ?>" onclick="return confirm('Pesanan diterima?')" class="bg-green-500 text-white text-sm px-5 py-2.5 rounded-xl font-bold hover:bg-green-600 transition shadow-lg shadow-green-200 flex items-center gap-2">
+                                            <a href="?action=complete&order_id=<?= $order['id'] ?>" onclick="return confirm('Pesanan sudah diterima dengan baik?')" class="bg-green-500 text-white px-5 py-2 rounded-xl text-xs font-bold hover:bg-green-600 flex items-center gap-2 shadow-lg shadow-green-200 transition">
                                                 <i class="fas fa-check-circle"></i> Pesanan Diterima
+                                            </a>
+                                        <?php else: ?>
+                                            <a href="<?= $waLink ?>" target="_blank" class="text-gray-400 hover:text-green-600 text-xs font-bold flex items-center gap-1 transition">
+                                                <i class="fab fa-whatsapp"></i> Hubungi Admin
                                             </a>
                                         <?php endif; ?>
                                     </div>
@@ -281,48 +264,38 @@ renderHeader('Profil Saya');
                 <?php endif; ?>
             </div>
 
-            <!-- SECTION 2: ALAMAT (Sama seperti sebelumnya) -->
+            <!-- TAB 2: ALAMAT -->
             <div id="tab-addresses" class="hidden tab-content space-y-6">
                 <h2 class="text-xl font-bold text-gray-800 mb-6 flex items-center gap-2">
                     <i class="fas fa-map-marked-alt text-primary"></i> Buku Alamat
                 </h2>
                 <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
                     <?php foreach($addresses as $addr): ?>
-                        <div class="bg-white border border-gray-200 rounded-xl p-5 relative group hover:border-primary transition">
-                            <div class="flex justify-between items-start">
-                                <div>
-                                    <p class="font-bold text-gray-900"><?= $addr['recipient_name'] ?></p>
-                                    <p class="text-xs text-gray-500 mt-1"><?= $addr['phone_number'] ?></p>
-                                </div>
+                        <div class="bg-white border border-gray-200 rounded-xl p-5 hover:border-primary transition group">
+                            <div class="flex justify-between">
+                                <p class="font-bold text-gray-900"><?= $addr['recipient_name'] ?></p>
                                 <?php if($addr['is_default']): ?>
-                                    <span class="bg-primary/10 text-primary text-[10px] px-2 py-1 rounded font-bold">UTAMA</span>
+                                    <span class="text-[10px] bg-primary/10 text-primary px-2 py-0.5 rounded font-bold">Utama</span>
                                 <?php endif; ?>
                             </div>
-                            <p class="text-sm text-gray-600 mt-3 leading-relaxed">
-                                <?= $addr['full_address'] ?><br>
-                                <span class="text-gray-400 text-xs">
-                                    <?= $addr['district'] ?>, <?= $addr['city'] ?>, <?= $addr['province'] ?> <?= $addr['postal_code'] ?>
-                                </span>
+                            <p class="text-xs text-gray-500 mb-2"><?= $addr['phone_number'] ?></p>
+                            <p class="text-sm text-gray-600 leading-relaxed h-16 overflow-hidden">
+                                <?= $addr['full_address'] ?>, <?= $addr['district'] ?>, <?= $addr['city'] ?> <?= $addr['postal_code'] ?>
                             </p>
-                            <div class="mt-4 pt-4 border-t border-gray-100 flex gap-4 text-xs font-bold">
-                                <a href="?del_addr=<?= $addr['id'] ?>" onclick="return confirm('Hapus alamat ini?')" class="text-red-400 hover:text-red-600">Hapus</a>
+                            <div class="pt-3 border-t border-gray-50 flex justify-end">
+                                <a href="?del_addr=<?= $addr['id'] ?>" onclick="return confirm('Hapus alamat?')" class="text-red-400 hover:text-red-600 text-xs font-bold">Hapus</a>
                             </div>
                         </div>
                     <?php endforeach; ?>
-                    <?php if(empty($addresses)): ?>
-                        <div class="col-span-full text-center py-10 text-gray-400 italic">
-                            Belum ada alamat tersimpan.
-                        </div>
-                    <?php endif; ?>
                 </div>
             </div>
 
-            <!-- SECTION 3: KREDENSIAL (Sama seperti sebelumnya) -->
+            <!-- TAB 3: KREDENSIAL -->
             <div id="tab-credentials" class="hidden tab-content space-y-6">
                 <h2 class="text-xl font-bold text-gray-800 mb-6 flex items-center gap-2">
                     <i class="fas fa-shield-alt text-primary"></i> Keamanan Akun
                 </h2>
-                <div class="bg-white border border-gray-100 rounded-2xl p-6 shadow-sm max-w-lg">
+                <div class="bg-white border border-gray-100 rounded-2xl p-6 max-w-lg shadow-sm">
                     <form action="" method="POST" class="space-y-4">
                         <input type="hidden" name="update_password" value="1">
                         <div>
@@ -332,14 +305,14 @@ renderHeader('Profil Saya');
                         <hr class="border-dashed border-gray-200 my-4">
                         <div>
                             <label class="block text-xs font-bold text-gray-700 uppercase mb-1">Password Lama</label>
-                            <input type="password" name="old_password" required class="w-full border border-gray-200 rounded-xl px-4 py-2 focus:ring-primary focus:border-primary">
+                            <input type="password" name="old_password" required class="w-full border border-gray-200 rounded-xl px-4 py-2 focus:ring-primary focus:border-primary transition">
                         </div>
                         <div>
                             <label class="block text-xs font-bold text-gray-700 uppercase mb-1">Password Baru</label>
-                            <input type="password" name="new_password" required minlength="6" class="w-full border border-gray-200 rounded-xl px-4 py-2 focus:ring-primary focus:border-primary">
+                            <input type="password" name="new_password" required minlength="6" class="w-full border border-gray-200 rounded-xl px-4 py-2 focus:ring-primary focus:border-primary transition">
                         </div>
                         <div class="pt-2">
-                            <button type="submit" class="bg-gray-900 text-white px-6 py-2 rounded-xl text-sm font-bold hover:bg-black transition shadow-lg">
+                            <button type="submit" class="bg-gray-900 text-white px-6 py-2.5 rounded-xl text-sm font-bold hover:bg-black transition shadow-lg w-full sm:w-auto">
                                 Simpan Perubahan
                             </button>
                         </div>
@@ -355,38 +328,46 @@ renderHeader('Profil Saya');
     function switchTab(tabId) {
         document.querySelectorAll('.tab-content').forEach(el => el.classList.add('hidden'));
         document.getElementById('tab-' + tabId).classList.remove('hidden');
+        
         document.querySelectorAll('.tab-btn').forEach(btn => {
-            btn.classList.remove('text-primary', 'bg-pink-50', 'border-primary', 'lg:border-primary');
+            btn.classList.remove('text-primary', 'bg-pink-50', 'border-primary', 'lg:border-l-4');
             btn.classList.add('text-gray-600', 'border-transparent');
         });
+        
         const activeBtn = event.currentTarget;
         activeBtn.classList.remove('text-gray-600', 'border-transparent');
-        activeBtn.classList.add('text-primary', 'bg-pink-50', 'border-primary', 'lg:border-primary');
+        activeBtn.classList.add('text-primary', 'bg-pink-50', 'border-primary', 'lg:border-l-4');
     }
 
-    function toggleMenu(menuId) {
-        const menu = document.getElementById(menuId);
-        document.querySelectorAll('[id^="menu-"]').forEach(el => {
-            if(el.id !== menuId) el.classList.add('hidden');
+    // NINJA SILENT CHECKER (IQ 180 Logic)
+    // Script ini akan berjalan diam-diam mengecek status pesanan pending.
+    // HANYA reload jika status berubah menjadi 'paid' atau 'cancelled'.
+    // Tidak ada loading bar, tidak ada refresh annoying.
+    
+    <?php if(!empty($pendingOrderIds)): ?>
+    const pendingOrders = <?= json_encode($pendingOrderIds) ?>;
+    
+    function checkStatus() {
+        pendingOrders.forEach(oid => {
+            fetch(`<?= BASE_URL ?>/index.php?route=profile&action=silent_check&order_id=${oid}`)
+            .then(response => response.json())
+            .then(data => {
+                if (data.status === 'paid' || data.status === 'cancelled') {
+                    // Status berubah! Reload halaman sekali saja.
+                    window.location.reload();
+                }
+            })
+            .catch(err => console.log('Silent check error', err));
         });
-        menu.classList.toggle('hidden');
     }
 
-    window.onclick = function(event) {
-        if (!event.target.matches('.fa-ellipsis-v') && !event.target.closest('button')) {
-            document.querySelectorAll('[id^="menu-"]').forEach(el => {
-                el.classList.add('hidden');
-            });
-        }
-    }
+    // Cek setiap 5 detik
+    setInterval(checkStatus, 5000);
+    <?php endif; ?>
 </script>
 
 <style>
-    .tab-btn.active {
-        color: #DB2777;
-        background-color: #FDF2F8;
-        border-color: #DB2777;
-    }
+    .tab-btn i { width: 20px; text-align: center; }
 </style>
 
 <?php renderFooter(); ?>

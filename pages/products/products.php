@@ -31,32 +31,38 @@ $products = getProducts();
                         <?php endif; ?>
                     </div>
 
-                    <?php if(!empty($product['is_custom'])): ?>
-                        <span class="absolute top-4 right-4 bg-white/90 backdrop-blur text-primary text-[10px] font-bold px-3 py-1 rounded-full shadow-sm flex items-center gap-1">
-                            <i class="fas fa-paint-brush"></i> Custom
-                        </span>
-                    <?php endif; ?>
+                    <div class="absolute top-4 right-4 flex flex-col items-end gap-1">
+                        <?php if(!empty($product['is_custom'])): ?>
+                            <span class="bg-white/90 backdrop-blur text-pink-600 text-[10px] font-bold px-3 py-1 rounded-full shadow-sm flex items-center gap-1">
+                                <i class="fas fa-paint-brush"></i> Custom
+                            </span>
+                        <?php endif; ?>
+                        <?php if(!empty($product['has_box'])): ?>
+                            <span class="bg-indigo-50/90 backdrop-blur text-indigo-600 text-[10px] font-bold px-2 py-1 rounded-full shadow-sm flex items-center gap-1">
+                                <i class="fas fa-gift"></i> Box Avail.
+                            </span>
+                        <?php endif; ?>
+                    </div>
                 </div>
                 
                 <!-- Content -->
                 <div class="p-5 flex-1 flex flex-col">
                     <div class="flex-1">
-                        <p class="text-xs text-primary font-bold uppercase tracking-wide mb-1"><?= $product['category'] ?? 'General' ?></p>
-                        <h3 class="text-lg font-bold text-gray-900 mb-2 font-serif group-hover:text-primary transition"><?= $product['name'] ?></h3>
+                        <p class="text-xs text-pink-500 font-bold uppercase tracking-wide mb-1"><?= $product['category'] ?? 'General' ?></p>
+                        <h3 class="text-lg font-bold text-gray-900 mb-2 font-serif group-hover:text-pink-600 transition"><?= $product['name'] ?></h3>
                         <div class="flex items-center justify-between mb-4">
                             <p class="text-gray-900 font-bold"><?= formatRupiah($product['price']) ?></p>
                             <?php if(!empty($product['is_preorder'])): ?>
-                                <span class="text-[10px] text-orange-600 font-semibold bg-orange-50 px-2 py-0.5 rounded border border-orange-100 italic">Estimasi Ready</span>
+                                <span class="text-[10px] text-orange-600 font-semibold bg-orange-50 px-2 py-0.5 rounded border border-orange-100 italic">Pre-Order</span>
                             <?php endif; ?>
                         </div>
                     </div>
                     
                     <!-- Direct Add to Cart Button -->
                     <button 
-                        onclick="quickAddToCart(event, <?= $product['id'] ?>)"
-                        class="w-full btn-aesthetic bg-white border-2 border-primary-soft text-primary hover:bg-primary hover:border-primary hover:text-white transition-colors py-2.5 rounded-xl font-bold text-sm flex items-center justify-center gap-2 group/btn">
+                        class="w-full btn-aesthetic bg-white border-2 border-pink-100 text-pink-600 hover:bg-pink-600 hover:border-pink-600 hover:text-white transition-colors py-2.5 rounded-xl font-bold text-sm flex items-center justify-center gap-2 group/btn">
                         <i class="fas fa-cart-plus group-hover/btn:scale-110 transition-transform"></i> 
-                        <span>Tambah Keranjang</span>
+                        <span>Lihat Detail</span>
                     </button>
                 </div>
             </div>
@@ -79,9 +85,10 @@ $products = getProducts();
 
             <div class="grid grid-cols-1 md:grid-cols-2">
                 <!-- Image Section -->
-                <div class="relative h-64 md:h-auto bg-gray-100">
-                    <img id="modalImage" src="" class="absolute inset-0 w-full h-full object-cover">
-                    <!-- PO Indicator in Modal Image -->
+                <div class="relative h-64 md:h-auto bg-gray-100 group">
+                    <img id="modalImage" src="" class="absolute inset-0 w-full h-full object-cover transition duration-500">
+                    
+                    <!-- PO Indicator -->
                     <div id="modalPoBadge" class="hidden absolute bottom-6 left-6 bg-orange-600 text-white px-4 py-1.5 rounded-full text-xs font-bold shadow-xl flex items-center gap-2">
                          <i class="fas fa-hourglass-half animate-pulse"></i> PRE-ORDER: <span id="modalPoDays">12</span> HARI
                     </div>
@@ -89,65 +96,102 @@ $products = getProducts();
 
                 <!-- Content Section -->
                 <div class="p-8 md:p-10 flex flex-col h-full bg-white max-h-[90vh] overflow-y-auto custom-scrollbar">
-                    <div class="mb-auto">
-                        <span id="modalCategory" class="inline-block px-3 py-1 rounded-full bg-pink-50 text-primary text-xs font-bold mb-4 border border-pink-100">Category</span>
-                        <h3 id="modalName" class="text-3xl font-serif font-bold text-gray-900 mb-2">Product Name</h3>
-                        <p id="modalPrice" class="text-2xl font-bold text-primary mb-6">Rp 0</p>
-                        
-                        <!-- PO Alert Box -->
-                        <div id="modalPoAlert" class="hidden mb-6 p-4 bg-orange-50 border-l-4 border-orange-400 rounded-r-xl flex items-start gap-3">
-                            <i class="fas fa-info-circle text-orange-500 mt-1"></i>
-                            <div>
-                                <p class="text-xs font-bold text-orange-800 uppercase">Informasi Pre-Order</p>
-                                <p class="text-xs text-orange-700">Produk ini dibuat berdasarkan pesanan dengan estimasi waktu pengerjaan <span id="modalPoDaysText" class="font-bold">12</span> hari kerja.</p>
-                            </div>
-                        </div>
-
-                        <div class="prose prose-sm text-gray-500 mb-8 border-t border-b border-gray-100 py-4">
-                            <h4 class="text-gray-900 font-bold mb-2 flex items-center gap-2"><i class="fas fa-info-circle text-gray-400"></i> Deskripsi</h4>
-                            <p id="modalDesc">Description goes here...</p>
-                        </div>
-                    </div>
-
-                    <!-- Form inside Modal -->
-                    <form id="addToCartForm" onsubmit="submitAddToCart(event)" class="mt-4">
+                    <form id="addToCartForm" onsubmit="submitAddToCart(event)">
                         <input type="hidden" name="add_to_cart" value="1">
                         <input type="hidden" name="product_id" id="modalProductId">
 
-                        <!-- Custom Fields -->
-                        <div id="modalCustomFields" class="hidden space-y-4 mb-6">
-                            <div class="bg-pink-50 p-5 rounded-2xl border border-pink-100">
-                                <p class="text-sm font-bold text-primary uppercase tracking-wider mb-4 flex items-center gap-2">
-                                    <i class="fas fa-magic"></i> Personalisasi Pesanan
-                                </p>
+                        <div class="mb-6">
+                            <span id="modalCategory" class="inline-block px-3 py-1 rounded-full bg-pink-50 text-pink-600 text-xs font-bold mb-4 border border-pink-100">Category</span>
+                            <h3 id="modalName" class="text-3xl font-serif font-bold text-gray-900 mb-2">Product Name</h3>
+                            <p id="modalDisplayPrice" class="text-2xl font-bold text-pink-600 mb-4">Rp 0</p>
+                            
+                            <div class="prose prose-sm text-gray-500 mb-4">
+                                <p id="modalDesc">Description goes here...</p>
+                            </div>
+                        </div>
+
+                        <!-- CUSTOM FIELDS TOGGLE (MODIFIKASI DISINI) -->
+                        <div id="modalCustomWrapper" class="hidden mb-6">
+                            <button type="button" onclick="toggleCustomSection()" class="w-full bg-pink-50 hover:bg-pink-100 text-pink-700 px-4 py-3 rounded-xl flex items-center justify-between transition group border border-pink-100">
+                                <span class="font-bold text-sm flex items-center gap-2">
+                                    <i class="fas fa-magic"></i> Ingin Tambah Personalisasi / Custom?
+                                </span>
+                                <i id="btnCustomArrow" class="fas fa-chevron-down transition-transform duration-300"></i>
+                            </button>
+
+                            <div id="modalCustomInputs" class="hidden mt-2 p-4 border border-pink-100 rounded-xl bg-white shadow-sm animate-fade-in">
                                 <div class="space-y-4">
                                     <div>
-                                        <label class="block text-xs font-bold text-gray-700 mb-1">Upload Gambar/Desain (Opsional)</label>
-                                        <div class="flex items-center justify-center w-full">
-                                            <label class="flex flex-col items-center justify-center w-full h-24 border-2 border-pink-200 border-dashed rounded-xl cursor-pointer bg-white hover:bg-pink-50 transition">
-                                                <div class="flex flex-col items-center justify-center pt-2 pb-3">
-                                                    <i class="fas fa-cloud-upload-alt text-2xl text-pink-300 mb-1"></i>
-                                                    <p class="text-xs text-gray-500">Klik untuk upload</p>
-                                                </div>
-                                                <input type="file" name="custom_file" accept="image/*" class="hidden" />
-                                            </label>
-                                        </div>
+                                        <label class="block text-xs font-bold text-gray-700 mb-1">Upload Desain / Referensi (Opsional)</label>
+                                        <input type="file" name="custom_file" accept="image/*" class="w-full text-xs text-gray-500 file:mr-4 file:py-2 file:px-4 file:rounded-full file:border-0 file:bg-pink-50 file:text-pink-700 hover:file:bg-pink-100 transition cursor-pointer">
+                                        <p class="text-[10px] text-gray-400 mt-1">*Format: JPG, PNG, WEBP. Maks 2MB.</p>
                                     </div>
                                     <div>
                                         <label class="block text-xs font-bold text-gray-700 mb-1">Catatan Khusus</label>
-                                        <input type="text" name="custom_note" placeholder="Contoh: Nama di souvenir 'Andi & Bunga'" class="w-full text-sm border-gray-200 rounded-xl focus:ring-primary focus:border-primary p-3">
+                                        <textarea name="custom_note" rows="2" placeholder="Contoh: Tolong tulis nama 'Andi & Bunga' dengan font sambung." class="w-full text-sm border-gray-200 rounded-xl focus:ring-pink-500 focus:border-pink-500 p-3 bg-gray-50 focus:bg-white transition"></textarea>
                                     </div>
                                 </div>
                             </div>
                         </div>
 
-                        <div class="flex gap-4 items-end">
-                            <div class="w-24">
-                                <label class="block text-xs font-medium text-gray-500 mb-1 text-center">Jumlah</label>
-                                <input type="number" name="qty" value="1" min="1" class="w-full border-gray-200 rounded-xl text-center font-bold text-lg focus:ring-primary focus:border-primary p-2">
+                        <!-- PACKAGING OPTIONS SECTION -->
+                        <div id="packagingSection" class="mb-6 space-y-4">
+                            <h4 class="font-bold text-gray-400 text-xs uppercase tracking-wide border-b border-gray-100 pb-2">Proteksi & Packaging</h4>
+                            
+                            <!-- BOX OPTION -->
+                            <div id="optionBox" class="hidden relative border border-indigo-100 rounded-xl p-3 bg-indigo-50/30 hover:bg-indigo-50 transition cursor-pointer group" onclick="toggleCheckbox('extra_box')">
+                                <div class="flex items-start gap-3">
+                                    <div class="flex items-center h-5 mt-1">
+                                        <input type="checkbox" id="extra_box" name="extra_box" class="h-4 w-4 text-indigo-600 focus:ring-indigo-500 border-gray-300 rounded cursor-pointer" onclick="event.stopPropagation()">
+                                    </div>
+                                    <div class="flex-1">
+                                        <div class="flex justify-between">
+                                            <label for="extra_box" class="font-bold text-indigo-900 text-sm cursor-pointer">Include Exclusive Box</label>
+                                            <span class="text-indigo-600 font-bold text-sm" id="labelBoxPrice">+Rp 0</span>
+                                        </div>
+                                        <p class="text-xs text-indigo-500/80">Box premium untuk tampilan lebih elegan.</p>
+                                    </div>
+                                    <!-- Thumbnail Box -->
+                                    <div class="w-12 h-12 rounded-lg overflow-hidden border border-indigo-200 bg-white group-hover:scale-105 transition">
+                                        <img id="imgBox" src="" class="w-full h-full object-cover">
+                                    </div>
+                                </div>
                             </div>
-                            <button type="submit" id="btnSubmitModal" class="flex-1 btn-aesthetic bg-primary text-white font-bold py-3 rounded-xl hover:bg-pink-700 shadow-lg shadow-pink-200 flex items-center justify-center gap-2 transition">
-                                <i class="fas fa-cart-arrow-down"></i> Masukkan Keranjang
+
+                            <!-- WOOD PACKING OPTION -->
+                            <div id="optionWood" class="hidden relative border border-amber-100 rounded-xl p-3 bg-amber-50/30 hover:bg-amber-50 transition cursor-pointer group" onclick="toggleCheckbox('extra_wood')">
+                                <div class="flex items-start gap-3">
+                                    <div class="flex items-center h-5 mt-1">
+                                        <input type="checkbox" id="extra_wood" name="extra_wood" class="h-4 w-4 text-amber-600 focus:ring-amber-500 border-gray-300 rounded cursor-pointer" onclick="event.stopPropagation()">
+                                    </div>
+                                    <div class="flex-1">
+                                        <div class="flex justify-between">
+                                            <label for="extra_wood" class="font-bold text-amber-900 text-sm cursor-pointer">Packing Kayu Aman</label>
+                                            <span class="text-amber-700 font-bold text-sm" id="labelWoodPrice">+Rp 0</span>
+                                        </div>
+                                        <p class="text-xs text-amber-600/80">Wajib untuk luar kota. <span id="labelWoodCap" class="font-bold bg-amber-100 px-1 rounded text-[10px]">Isi 10/pack</span></p>
+                                    </div>
+                                    <!-- Thumbnail Wood -->
+                                    <div class="w-12 h-12 rounded-lg overflow-hidden border border-amber-200 bg-white group-hover:scale-105 transition">
+                                        <img id="imgWood" src="" class="w-full h-full object-cover">
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Action Bar -->
+                        <div class="flex gap-4 items-end mt-auto pt-4 border-t border-gray-100 sticky bottom-0 bg-white pb-2">
+                            <div class="w-24">
+                                <label class="block text-xs font-bold text-gray-400 mb-1 text-center">Jumlah</label>
+                                <div class="relative">
+                                    <button type="button" onclick="updateQty(-1)" class="absolute left-1 top-1 w-8 h-8 bg-gray-100 rounded-lg hover:bg-gray-200 text-gray-600 font-bold">-</button>
+                                    <input type="number" id="inputQty" name="qty" value="1" min="1" class="w-full border-gray-200 rounded-xl text-center font-bold text-lg focus:ring-pink-500 focus:border-pink-500 py-2 px-8" readonly>
+                                    <button type="button" onclick="updateQty(1)" class="absolute right-1 top-1 w-8 h-8 bg-gray-100 rounded-lg hover:bg-gray-200 text-gray-600 font-bold">+</button>
+                                </div>
+                            </div>
+                            <button type="submit" id="btnSubmitModal" class="flex-1 btn-aesthetic bg-gray-900 text-white font-bold py-3 rounded-xl hover:bg-black shadow-lg shadow-gray-300 flex items-center justify-center gap-2 transition flex-col leading-tight">
+                                <span class="text-sm"><i class="fas fa-cart-arrow-down"></i> Masukkan Keranjang</span>
+                                <span id="btnTotalPrice" class="text-xs opacity-80 font-normal">Total: Rp 0</span>
                             </button>
                         </div>
                     </form>
@@ -159,36 +203,78 @@ $products = getProducts();
 
 <script>
     const formatter = new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', minimumFractionDigits: 0 });
+    
+    // Global vars for calculation
+    let currentProduct = {};
+    let currentQty = 1;
 
     function openProductModal(product) {
+        currentProduct = product; 
+        currentQty = 1;
+
+        // Basic Info
         document.getElementById('modalProductId').value = product.id;
         document.getElementById('modalImage').src = product.image;
         document.getElementById('modalName').innerText = product.name;
         document.getElementById('modalCategory').innerText = product.category;
-        document.getElementById('modalPrice').innerText = formatter.format(product.price);
+        document.getElementById('modalDisplayPrice').innerText = formatter.format(product.price);
         document.getElementById('modalDesc').innerText = product.description || 'Tidak ada deskripsi.';
+        document.getElementById('inputQty').value = 1;
 
-        // Handle PO Info in Modal
+        // PO Logic
         const poBadge = document.getElementById('modalPoBadge');
-        const poAlert = document.getElementById('modalPoAlert');
-        const poDaysValue = product.po_days || 12;
-
         if(product.is_preorder == 1) {
             poBadge.classList.remove('hidden');
-            poAlert.classList.remove('hidden');
-            document.getElementById('modalPoDays').innerText = poDaysValue;
-            document.getElementById('modalPoDaysText').innerText = poDaysValue;
+            document.getElementById('modalPoDays').innerText = product.po_days || 12;
         } else {
             poBadge.classList.add('hidden');
-            poAlert.classList.add('hidden');
         }
 
-        const customSection = document.getElementById('modalCustomFields');
+        // --- CUSTOM LOGIC (UPDATED) ---
+        const customWrapper = document.getElementById('modalCustomWrapper');
+        const customInputs = document.getElementById('modalCustomInputs');
+        const btnArrow = document.getElementById('btnCustomArrow');
+
         if(product.is_custom == 1) {
-            customSection.classList.remove('hidden');
+            customWrapper.classList.remove('hidden');
+            // Reset to closed state every time modal opens
+            customInputs.classList.add('hidden');
+            btnArrow.style.transform = 'rotate(0deg)';
         } else {
-            customSection.classList.add('hidden');
+            customWrapper.classList.add('hidden');
+            customInputs.classList.add('hidden');
         }
+
+        // --- PACKAGING LOGIC ---
+        
+        // 1. Box
+        const optBox = document.getElementById('optionBox');
+        const chkBox = document.getElementById('extra_box');
+        if(product.has_box == 1) {
+            optBox.classList.remove('hidden');
+            chkBox.checked = false; // Reset
+            document.getElementById('labelBoxPrice').innerText = "+" + formatter.format(product.box_price);
+            document.getElementById('imgBox').src = product.box_image || 'https://via.placeholder.com/50';
+        } else {
+            optBox.classList.add('hidden');
+            chkBox.checked = false;
+        }
+
+        // 2. Wood
+        const optWood = document.getElementById('optionWood');
+        const chkWood = document.getElementById('extra_wood');
+        if(product.has_wood_packing == 1) {
+            optWood.classList.remove('hidden');
+            chkWood.checked = false; // Reset
+            document.getElementById('labelWoodPrice').innerText = "+" + formatter.format(product.wood_price);
+            document.getElementById('labelWoodCap').innerText = "Isi " + (product.wood_capacity || 10) + "/pack";
+            document.getElementById('imgWood').src = product.wood_image || 'https://via.placeholder.com/50';
+        } else {
+            optWood.classList.add('hidden');
+            chkWood.checked = false;
+        }
+
+        calculateTotal();
 
         document.getElementById('productModal').classList.remove('hidden');
         document.body.style.overflow = 'hidden';
@@ -199,25 +285,56 @@ $products = getProducts();
         document.body.style.overflow = 'auto';
     }
 
-    // Logic 1: Quick Add from Card
-    function quickAddToCart(e, productId) {
-        e.stopPropagation(); 
+    function toggleCustomSection() {
+        const inputs = document.getElementById('modalCustomInputs');
+        const arrow = document.getElementById('btnCustomArrow');
         
-        const btn = e.currentTarget;
-        const originalContent = btn.innerHTML;
-        
-        btn.disabled = true;
-        btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i>';
-
-        const formData = new FormData();
-        formData.append('add_to_cart', '1');
-        formData.append('product_id', productId);
-        formData.append('qty', '1');
-
-        sendCartRequest(formData, btn, originalContent);
+        if (inputs.classList.contains('hidden')) {
+            inputs.classList.remove('hidden');
+            arrow.style.transform = 'rotate(180deg)';
+        } else {
+            inputs.classList.add('hidden');
+            arrow.style.transform = 'rotate(0deg)';
+        }
     }
 
-    // Logic 2: Add from Modal Form
+    function toggleCheckbox(id) {
+        const el = document.getElementById(id);
+        el.checked = !el.checked;
+        calculateTotal();
+    }
+
+    function updateQty(change) {
+        let newQty = currentQty + change;
+        if(newQty < 1) newQty = 1;
+        currentQty = newQty;
+        document.getElementById('inputQty').value = newQty;
+        calculateTotal();
+    }
+
+    function calculateTotal() {
+        let basePrice = parseInt(currentProduct.price);
+        let qty = currentQty;
+        let total = basePrice * qty;
+
+        // Add Box
+        const useBox = document.getElementById('extra_box').checked;
+        if (useBox && currentProduct.has_box) {
+            total += parseInt(currentProduct.box_price) * qty;
+        }
+
+        // Add Wood
+        const useWood = document.getElementById('extra_wood').checked;
+        if (useWood && currentProduct.has_wood_packing) {
+            let cap = parseInt(currentProduct.wood_capacity) || 10;
+            if(cap < 1) cap = 1;
+            let packs = Math.ceil(qty / cap);
+            total += packs * parseInt(currentProduct.wood_price);
+        }
+
+        document.getElementById('btnTotalPrice').innerText = "Total: " + formatter.format(total);
+    }
+
     function submitAddToCart(e) {
         e.preventDefault();
         const form = e.target;
@@ -228,63 +345,52 @@ $products = getProducts();
         btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Memproses...';
 
         const formData = new FormData(form);
-        sendCartRequest(formData, btn, originalContent, () => {
-            closeProductModal();
-            form.reset();
-        });
-    }
-
-    // Shared Fetch Logic
-    function sendCartRequest(formData, btnElement, originalContent, onSuccessCallback = null) {
-        const targetUrl = '<?= BASE_URL ?>/cart-add';
-        console.log("Sending request to:", targetUrl); // Debugging Log
-
-        fetch(targetUrl, {
+        
+        fetch('<?= BASE_URL ?>/cart-add', {
             method: 'POST',
             body: formData,
             headers: { 'X-Requested-With': 'XMLHttpRequest' }
         })
-        .then(response => {
-            // Cek jika status HTTP bukan 200 OK
-            if (!response.ok) {
-                throw new Error(`HTTP Error! Status: ${response.status}`);
-            }
-            return response.text().then(text => {
-                try {
-                    return JSON.parse(text);
-                } catch (e) {
-                    console.error("Invalid JSON:", text);
-                    throw new Error("Respon server tidak valid: " + text.substring(0, 50) + "...");
-                }
-            });
-        })
+        .then(response => response.json())
         .then(data => {
             if(data.status === 'success') {
-                showToast(data.message, 'success');
                 const badge = document.getElementById('cart-badge');
                 if(badge) {
                     badge.innerText = data.total_items;
                     badge.classList.remove('hidden');
                 }
-                if (onSuccessCallback) onSuccessCallback();
+                alert("Berhasil masuk keranjang!"); 
+                closeProductModal();
+                form.reset();
             } else {
-                showToast(data.message || 'Gagal menambahkan produk', 'error');
+                alert(data.message || 'Gagal menambahkan produk');
             }
         })
         .catch(error => {
-            console.error('Fetch Error:', error);
-            // Pesan error lebih deskriptif
-            if(error.message.includes('HTTP Error')) {
-                 showToast('Masalah koneksi server (' + error.message + ')', 'error');
-            } else {
-                 showToast('Gagal terhubung ke server. Cek console.', 'error');
-            }
+            console.error('Error:', error);
+            alert('Terjadi kesalahan koneksi.');
         })
         .finally(() => {
-            btnElement.disabled = false;
-            btnElement.innerHTML = originalContent;
+            btn.disabled = false;
+            btn.innerHTML = originalContent;
         });
     }
 </script>
+
+<style>
+    /* Smooth rotation for arrow */
+    #btnCustomArrow { transition: transform 0.3s ease; }
+    
+    /* Chrome, Safari, Edge, Opera */
+    input::-webkit-outer-spin-button,
+    input::-webkit-inner-spin-button {
+      -webkit-appearance: none;
+      margin: 0;
+    }
+    /* Firefox */
+    input[type=number] {
+      -moz-appearance: textfield;
+    }
+</style>
 
 <?php renderFooter(); ?>
