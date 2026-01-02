@@ -1,6 +1,8 @@
 <?php
 // pages/checkout/checkout.php
-requireLogin();
+
+// UPDATE: Hapus requireLogin() agar guest bisa masuk
+// requireLogin(); 
 
 // Jika keranjang kosong
 if (getCartCount() == 0) {
@@ -8,48 +10,71 @@ if (getCartCount() == 0) {
     redirect('/products');
 }
 
-$userId = $_SESSION['user']['id'];
-$savedAddresses = getUserAddresses($userId);
+// Cek status login
+$isLoggedIn = isset($_SESSION['user']);
+$userId = $isLoggedIn ? $_SESSION['user']['id'] : null;
+$savedAddresses = $isLoggedIn ? getUserAddresses($userId) : [];
 
 // Logic Submit Order
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $shippingData = [];
     $orderNote = isset($_POST['order_note']) ? trim($_POST['order_note']) : '';
+    $errors = [];
+
+    // --- VALIDASI FORMAT EMAIL & TELEPON ---
     
-    // Skenario 1: Pakai Alamat Tersimpan
-    if (isset($_POST['selected_address_id']) && $_POST['selected_address_id'] != 'new') {
+    // Ambil data kontak tergantung login atau guest
+    $inputEmail = isset($_POST['guest_email']) ? trim($_POST['guest_email']) : ($isLoggedIn ? ($_SESSION['user']['email'] ?? 'customer@example.com') : '');
+    $inputPhone = isset($_POST['phone_number']) ? trim($_POST['phone_number']) : ''; // Untuk alamat baru
+    
+    // Jika pakai alamat tersimpan, ambil phone dari alamat itu nanti
+    // Tapi validasi email tetap jalan
+    if (!$isLoggedIn) {
+        if (empty($inputEmail)) {
+            $errors[] = "Email wajib diisi.";
+        } elseif (!filter_var($inputEmail, FILTER_VALIDATE_EMAIL)) {
+            $errors[] = "Format email tidak valid.";
+        }
+    }
+
+    // Skenario 1: Pakai Alamat Tersimpan (Hanya User Login)
+    if ($isLoggedIn && isset($_POST['selected_address_id']) && $_POST['selected_address_id'] != 'new') {
         $addr = getAddressById($_POST['selected_address_id']);
         if ($addr && $addr['user_id'] == $userId) {
-            // Format string alamat gabungan
             $fullAddrString = $addr['full_address'] . ", Kec. " . $addr['district'] . ", " . $addr['city'] . ", " . $addr['province'] . " " . $addr['postal_code'];
-            
-            // Note bawaan alamat (misal: patokan rumah)
             if($addr['note']) $fullAddrString .= " [Patokan: " . $addr['note'] . "]";
             
             $shippingData = [
                 'name' => $addr['recipient_name'],
                 'phone' => $addr['phone_number'],
                 'address' => $fullAddrString,
-                'email' => isset($_SESSION['user']['email']) ? $_SESSION['user']['email'] : 'customer@example.com' // Midtrans butuh email
+                'email' => $inputEmail 
             ];
         }
     } 
-    // Skenario 2: Pakai Alamat Baru (Input Manual)
+    // Skenario 2: Alamat Baru / Guest Checkout
     else {
-        // Data Mentah untuk Form
+        // Validasi Telepon untuk input manual
+        $inputPhone = trim($_POST['phone_number']);
+        // Regex HP Indonesia: 08xx atau 628xx, panjang 9-14 digit
+        if (!preg_match('/^(\+62|62|0)8[1-9][0-9]{6,11}$/', $inputPhone)) {
+             $errors[] = "Format nomor telepon tidak valid (Gunakan format 08xx atau 628xx).";
+        }
+
+        // Data Mentah
         $newData = [
             'recipient_name' => $_POST['recipient_name'],
-            'phone_number' => $_POST['phone_number'],
+            'phone_number' => $inputPhone,
             'province' => $_POST['province'],
             'city' => $_POST['city'],
             'postal_code' => $_POST['postal_code'],
             'district' => $_POST['district'],
             'full_address' => $_POST['full_address'],
-            'note' => $_POST['note'], // Note patokan alamat baru
+            'note' => $_POST['note'],
             'is_default' => isset($_POST['save_address']) ? 1 : 0
         ];
 
-        // Format string untuk tabel Orders
+        // Format string
         $fullAddrString = $newData['full_address'] . ", Kec. " . $newData['district'] . ", " . $newData['city'] . ", " . $newData['province'] . " " . $newData['postal_code'];
         if($newData['note']) $fullAddrString .= " [Patokan: " . $newData['note'] . "]";
 
@@ -57,26 +82,28 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             'name' => $newData['recipient_name'],
             'phone' => $newData['phone_number'],
             'address' => $fullAddrString,
-            'email' => 'customer@example.com'
+            'email' => $inputEmail // Email guest atau user login
         ];
 
-        // Simpan ke Database jika dicentang
-        if (isset($_POST['save_address'])) {
+        // Simpan ke DB hanya jika User Login & checkbox dicentang
+        if ($isLoggedIn && isset($_POST['save_address']) && empty($errors)) {
             addAddress($userId, $newData);
         }
     }
     
-    // Gabungkan Catatan Pesanan (Opsional) ke dalam string alamat agar tersimpan di DB
+    // Append Note Pesanan
     if (!empty($shippingData) && !empty($orderNote)) {
         $shippingData['address'] .= " [Catatan Pesanan: " . htmlspecialchars($orderNote) . "]";
     }
 
-    // Proses Buat Order
-    if (!empty($shippingData)) {
+    // --- PROSES FINAL ---
+    if (!empty($errors)) {
+        setFlash(implode('<br>', $errors), "error");
+    } elseif (!empty($shippingData)) {
+        // Kirim NULL jika guest ($userId null saat guest)
         $orderId = createOrder($userId, $shippingData);
         if ($orderId) {
             setFlash("Pesanan berhasil dibuat! Silakan lakukan pembayaran.", "success");
-            // --- FIX: Redirect ke Halaman Pembayaran ---
             redirect('/pay?order_id=' . $orderId); 
         } else {
             setFlash("Gagal membuat pesanan. Silakan coba lagi.", "error");
@@ -93,7 +120,14 @@ $total = getCartTotal();
 <div class="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
     <div class="mb-8 text-center">
         <h1 class="text-3xl font-serif font-bold text-gray-900">Checkout</h1>
-        <p class="text-gray-500">Pastikan alamat pengiriman sudah benar.</p>
+        <p class="text-gray-500">
+            <?php if(!$isLoggedIn): ?>
+                <span class="bg-yellow-100 text-yellow-800 px-2 py-1 rounded text-xs font-bold">MODE TAMU</span>
+                Silakan isi detail pengiriman Anda. <a href="<?= BASE_URL ?>/login" class="text-primary hover:underline">Sudah punya akun? Login disini</a>
+            <?php else: ?>
+                Pastikan alamat pengiriman sudah benar.
+            <?php endif; ?>
+        </p>
     </div>
 
     <form action="" method="POST" class="grid grid-cols-1 lg:grid-cols-3 gap-8">
@@ -101,8 +135,8 @@ $total = getCartTotal();
         <!-- Kolom Kiri: Form Alamat & Opsi -->
         <div class="lg:col-span-2 space-y-6">
             
-            <!-- Pilihan Alamat Tersimpan -->
-            <?php if(!empty($savedAddresses)): ?>
+            <?php if($isLoggedIn && !empty($savedAddresses)): ?>
+            <!-- Pilihan Alamat Tersimpan (Hanya User Login) -->
             <div class="bg-white p-6 rounded-2xl shadow-sm border border-pink-100">
                 <h3 class="font-bold text-lg mb-4 text-gray-800 flex items-center gap-2">
                     <i class="fas fa-map-marker-alt text-primary"></i> Pilih Alamat Pengiriman
@@ -142,43 +176,54 @@ $total = getCartTotal();
                 </div>
             </div>
             <?php else: ?>
-                <!-- Hidden input untuk memicu logika 'new' jika tidak ada alamat -->
+                <!-- Hidden input untuk memicu logika 'new' jika tidak ada alamat/guest -->
                 <input type="hidden" name="selected_address_id" value="new">
             <?php endif; ?>
 
-            <!-- Form Alamat Baru (Toggleable) -->
-            <div id="newAddressForm" class="<?= empty($savedAddresses) ? '' : 'hidden' ?> bg-white p-6 rounded-2xl shadow-sm border border-pink-100 animate-fade-in-down">
-                <h3 class="font-bold text-lg mb-4 text-gray-800 border-b pb-2">Detail Alamat Baru</h3>
+            <!-- Form Alamat Baru / Guest Form -->
+            <div id="newAddressForm" class="<?= ($isLoggedIn && !empty($savedAddresses)) ? 'hidden' : '' ?> bg-white p-6 rounded-2xl shadow-sm border border-pink-100 animate-fade-in-down">
+                <h3 class="font-bold text-lg mb-4 text-gray-800 border-b pb-2">
+                    <?= $isLoggedIn ? 'Detail Alamat Baru' : 'Data Pengiriman (Guest)' ?>
+                </h3>
+                
                 <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <!-- UPDATE: Kolom Email untuk Guest -->
+                    <?php if(!$isLoggedIn): ?>
+                    <div class="col-span-1 md:col-span-2">
+                        <label class="block text-xs font-bold text-gray-700 uppercase mb-1">Email <span class="text-red-500">*</span> (Untuk bukti transaksi)</label>
+                        <input type="email" name="guest_email" required placeholder="contoh@email.com" class="w-full rounded-lg border-gray-300 shadow-sm focus:border-primary focus:ring-primary text-sm p-2.5 border">
+                    </div>
+                    <?php endif; ?>
+
                     <div class="col-span-1">
-                        <label class="block text-xs font-bold text-gray-700 uppercase mb-1">Nama Lengkap</label>
+                        <label class="block text-xs font-bold text-gray-700 uppercase mb-1">Nama Penerima <span class="text-red-500">*</span></label>
                         <input type="text" name="recipient_name" class="w-full rounded-lg border-gray-300 shadow-sm focus:border-primary focus:ring-primary text-sm p-2.5 border">
                     </div>
                     <div class="col-span-1">
-                        <label class="block text-xs font-bold text-gray-700 uppercase mb-1">Nomor Telepon</label>
-                        <input type="text" name="phone_number" class="w-full rounded-lg border-gray-300 shadow-sm focus:border-primary focus:ring-primary text-sm p-2.5 border">
+                        <label class="block text-xs font-bold text-gray-700 uppercase mb-1">Nomor Telepon / WA <span class="text-red-500">*</span></label>
+                        <input type="text" name="phone_number" placeholder="08xxxxxxxxxx" class="w-full rounded-lg border-gray-300 shadow-sm focus:border-primary focus:ring-primary text-sm p-2.5 border">
                     </div>
                     
                     <div>
-                        <label class="block text-xs font-bold text-gray-700 uppercase mb-1">Provinsi</label>
+                        <label class="block text-xs font-bold text-gray-700 uppercase mb-1">Provinsi <span class="text-red-500">*</span></label>
                         <input type="text" name="province" class="w-full rounded-lg border-gray-300 shadow-sm focus:border-primary focus:ring-primary text-sm p-2.5 border">
                     </div>
                     <div>
-                        <label class="block text-xs font-bold text-gray-700 uppercase mb-1">Kota/Kabupaten</label>
+                        <label class="block text-xs font-bold text-gray-700 uppercase mb-1">Kota/Kabupaten <span class="text-red-500">*</span></label>
                         <input type="text" name="city" class="w-full rounded-lg border-gray-300 shadow-sm focus:border-primary focus:ring-primary text-sm p-2.5 border">
                     </div>
                     
                     <div>
-                        <label class="block text-xs font-bold text-gray-700 uppercase mb-1">Kecamatan</label>
+                        <label class="block text-xs font-bold text-gray-700 uppercase mb-1">Kecamatan <span class="text-red-500">*</span></label>
                         <input type="text" name="district" class="w-full rounded-lg border-gray-300 shadow-sm focus:border-primary focus:ring-primary text-sm p-2.5 border">
                     </div>
                     <div>
-                        <label class="block text-xs font-bold text-gray-700 uppercase mb-1">Kode Pos</label>
+                        <label class="block text-xs font-bold text-gray-700 uppercase mb-1">Kode Pos <span class="text-red-500">*</span></label>
                         <input type="text" name="postal_code" class="w-full rounded-lg border-gray-300 shadow-sm focus:border-primary focus:ring-primary text-sm p-2.5 border">
                     </div>
 
                     <div class="md:col-span-2">
-                        <label class="block text-xs font-bold text-gray-700 uppercase mb-1">Alamat Lengkap (Jalan, No. Rumah, RT/RW)</label>
+                        <label class="block text-xs font-bold text-gray-700 uppercase mb-1">Alamat Lengkap (Jalan, No. Rumah, RT/RW) <span class="text-red-500">*</span></label>
                         <textarea name="full_address" rows="2" class="w-full rounded-lg border-gray-300 shadow-sm focus:border-primary focus:ring-primary text-sm p-2.5 border"></textarea>
                     </div>
                     
@@ -187,6 +232,8 @@ $total = getCartTotal();
                         <input type="text" name="note" placeholder="Contoh: Pagar warna hitam, titip di pos satpam" class="w-full rounded-lg border-gray-300 shadow-sm focus:border-primary focus:ring-primary text-sm p-2.5 border">
                     </div>
 
+                    <!-- Pilihan Simpan Alamat hanya untuk User Login -->
+                    <?php if($isLoggedIn): ?>
                     <div class="md:col-span-2 pt-2 border-t mt-2">
                         <label class="inline-flex items-center cursor-pointer">
                             <input type="checkbox" name="save_address" value="1" class="rounded border-gray-300 text-primary shadow-sm focus:border-primary focus:ring focus:ring-primary focus:ring-opacity-50 w-5 h-5">
@@ -194,10 +241,11 @@ $total = getCartTotal();
                         </label>
                         <p class="text-xs text-gray-400 ml-7">Alamat ini akan disimpan agar bisa digunakan lagi nanti.</p>
                     </div>
+                    <?php endif; ?>
                 </div>
             </div>
 
-            <!-- NEW: Catatan Pesanan -->
+            <!-- Catatan Pesanan -->
             <div class="bg-white p-6 rounded-2xl shadow-sm border border-pink-100">
                 <h3 class="font-bold text-lg mb-4 text-gray-800 flex items-center gap-2">
                     <i class="fas fa-sticky-note text-primary"></i> Catatan Pesanan (Opsional)
@@ -245,29 +293,37 @@ $total = getCartTotal();
 <script>
     function toggleNewAddressForm(show) {
         const form = document.getElementById('newAddressForm');
+        // Select required inputs only inside the new form, excluding the checkbox
         const inputs = form.querySelectorAll('input:not([type="checkbox"]), textarea');
         
         if (show) {
             form.classList.remove('hidden');
-            // Enable inputs required attribute logic if needed, or just visual toggle
-            inputs.forEach(input => input.required = true);
+            // Secara manual set required jika form ditampilkan
+            inputs.forEach(input => {
+                if(input.name !== 'note' && input.name !== 'order_note') { // Note biasanya opsional
+                    input.required = true;
+                }
+            });
         } else {
             form.classList.add('hidden');
             inputs.forEach(input => input.required = false);
         }
     }
     
-    // Init state check on load (if validation fails and page reloads)
+    // Init state check
     document.addEventListener('DOMContentLoaded', () => {
         const newRadio = document.querySelector('input[name="selected_address_id"][value="new"]');
-        if(newRadio && newRadio.checked) {
-            toggleNewAddressForm(true);
-        } else if (!document.querySelector('input[name="selected_address_id"]:checked')) {
-             // If nothing checked (first load, no addresses), select new
-             if(newRadio) {
-                 newRadio.checked = true;
-                 toggleNewAddressForm(true);
-             }
+        const hasSaved = <?= ($isLoggedIn && !empty($savedAddresses)) ? 'true' : 'false' ?>;
+        
+        if (!hasSaved) {
+             // Jika tidak ada alamat tersimpan (atau guest), paksa form baru muncul
+             if(newRadio) newRadio.checked = true;
+             toggleNewAddressForm(true);
+        } else {
+            // Jika ada alamat, cek apakah user memilih 'new'
+            if(newRadio && newRadio.checked) {
+                toggleNewAddressForm(true);
+            }
         }
     });
 </script>

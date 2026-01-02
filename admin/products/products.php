@@ -2,318 +2,357 @@
 // admin/products/products.php
 requireAdmin();
 
-// 1. Aksi Hapus
-if (isset($_GET['action']) && $_GET['action'] == 'delete' && isset($_GET['id'])) {
-    if (deleteProduct($_GET['id'])) setFlash("Produk berhasil dihapus!");
-    else setFlash("Gagal menghapus produk.", "error");
-    redirect('/admin-products');
-}
+// --- KONEKSI & FUNGSI ---
+// Pastikan functions.php memuat fungsi uploadAndCompressImage
+if (!function_exists('getProducts')) require_once __DIR__ . '/../../functions/functions.php';
 
-// 2. Aksi Toggle Status
-if (isset($_GET['action']) && $_GET['action'] == 'toggle_status' && isset($_GET['id'])) {
-    $currentProduct = getProductById($_GET['id']);
-    $newStatus = ($currentProduct['is_active'] == 1) ? 0 : 1;
+// --- LOGIC HANDLER (POST & GET) ---
+
+// 1. Handle Tambah Produk
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['action'] === 'create') {
+    // Data Utama
+    $name = $_POST['name'];
+    $price = $_POST['price'];
+    $category = $_POST['category']; // Sekarang Input Text
+    $description = $_POST['description'];
     
-    global $conn;
-    $stmt = $conn->prepare("UPDATE products SET is_active = ? WHERE id = ?");
-    $stmt->bind_param("ii", $newStatus, $_GET['id']);
-    if ($stmt->execute()) {
-        setFlash("Visibilitas produk diperbarui!");
+    // Opsi Sistem
+    $is_preorder = isset($_POST['is_preorder']) ? 1 : 0;
+    $po_days = $_POST['po_days'] ?? 0;
+    $is_custom = isset($_POST['is_custom']) ? 1 : 0;
+
+    // Opsi Packaging (Box)
+    $has_box = isset($_POST['has_box']) ? 1 : 0;
+    $box_price = $_POST['box_price'] ?? 0;
+    
+    // Opsi Packaging (Kayu)
+    $has_wood = isset($_POST['has_wood']) ? 1 : 0;
+    $wood_price = $_POST['wood_price'] ?? 0;
+
+    // Folder Upload
+    $uploadDir = 'uploads/products/';
+
+    // A. Upload Gambar Utama (Wajib)
+    $mainImageUrl = '';
+    if (isset($_FILES['image']) && !empty($_FILES['image']['tmp_name'])) {
+        $mainImageUrl = uploadAndCompressImage($_FILES['image'], $uploadDir);
+        if (!$mainImageUrl) {
+            setFlash("Gagal upload gambar utama.", "error");
+            redirect('/admin-products?view=add');
+            exit;
+        }
     } else {
-        setFlash("Gagal update status.", "error");
+        setFlash("Wajib upload gambar produk.", "error");
+        redirect('/admin-products?view=add');
+        exit;
     }
-    redirect('/admin-products');
-}
 
-// 3. Aksi Simpan / Edit (POST)
-if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-    $postData = $_POST;
+    // B. Upload Gambar Box (Opsional)
+    $boxImageUrl = '';
+    if ($has_box && isset($_FILES['box_image']) && !empty($_FILES['box_image']['tmp_name'])) {
+        $boxImageUrl = uploadAndCompressImage($_FILES['box_image'], $uploadDir);
+    }
+
+    // C. Upload Gambar Kayu (Opsional)
+    $woodImageUrl = '';
+    if ($has_wood && isset($_FILES['wood_image']) && !empty($_FILES['wood_image']['tmp_name'])) {
+        $woodImageUrl = uploadAndCompressImage($_FILES['wood_image'], $uploadDir);
+    }
+
+    // Simpan ke Database
+    // Catatan: Pastikan fungsi addProduct di functions.php sudah mendukung parameter baru ini.
+    // Jika belum, sesuaikan urutan parameternya.
+    // Struktur asumsi: ($name, $category, $price, $desc, $image, $is_po, $po_days, $is_custom, $has_box, $box_price, $box_img, $has_wood, $wood_price, $wood_img)
     
-    // Handle Checkbox Values (jika tidak dicentang, browser tidak kirim apa2)
-    $postData['is_active'] = isset($postData['is_active']) ? 1 : 0;
-    $postData['is_custom'] = isset($postData['is_custom']) ? 1 : 0;
-    $postData['is_preorder'] = isset($postData['is_preorder']) ? 1 : 0;
-    $postData['has_box'] = isset($postData['has_box']) ? 1 : 0;
-    $postData['has_wood_packing'] = isset($postData['has_wood_packing']) ? 1 : 0;
+    if (addProduct(
+        $name, $category, $price, $description, $mainImageUrl, 
+        $is_preorder, $po_days, $is_custom,
+        $has_box, $box_price, $boxImageUrl,
+        $has_wood, $wood_price, $woodImageUrl
+    )) {
+        setFlash("Produk berhasil ditambahkan!");
+        redirect('/admin-products');
+    } else {
+        setFlash("Gagal menyimpan ke database.", "error");
+    }
+}
 
-    if (isset($_POST['add_product'])) {
-        // Pass $_FILES agar bisa handle multiple uploads
-        if (addProduct($postData, $_FILES)) setFlash("Produk berhasil ditambahkan!");
-        else setFlash("Gagal menambah produk.", "error");
-    } elseif (isset($_POST['edit_product'])) {
-        if (updateProduct($_POST['id'], $postData, $_FILES)) setFlash("Produk berhasil diupdate!");
-        else setFlash("Gagal update produk.", "error");
+// 2. Handle Hapus
+if (isset($_GET['delete'])) {
+    if (deleteProduct($_GET['delete'])) {
+        setFlash("Produk berhasil dihapus.");
+    } else {
+        setFlash("Gagal menghapus produk.", "error");
     }
     redirect('/admin-products');
 }
 
-$editData = null;
-if (isset($_GET['action']) && $_GET['action'] == 'edit' && isset($_GET['id'])) {
-    $editData = getProductById($_GET['id']);
-}
-
-$products = getProducts();
-renderAdminSidebar('Kelola Produk', 'products'); 
+// --- VIEW CONTROLLER ---
+$view = $_GET['view'] ?? 'list';
+$activePage = 'products';
 ?>
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Kelola Produk - Admin</title>
+    <?php include __DIR__ . '/../../assets/assets.php'; ?>
+    <style>
+        .custom-scrollbar::-webkit-scrollbar { width: 5px; }
+        .custom-scrollbar::-webkit-scrollbar-track { background: #111827; }
+        .custom-scrollbar::-webkit-scrollbar-thumb { background: #374151; border-radius: 10px; }
+        .custom-scrollbar::-webkit-scrollbar-thumb:hover { background: #DB2777; }
+    </style>
+</head>
+<body class="bg-[#F9FAFB] font-sans text-gray-800">
 
-<div class="mb-8 flex justify-between items-center">
-    <div>
-        <h2 class="text-2xl font-bold text-gray-800">Katalog Produk</h2>
-        <p class="text-gray-500">Manajemen souvenir, packaging, dan harga.</p>
-    </div>
-    <?php if(!$editData): ?>
-        <button onclick="document.getElementById('form-container').classList.toggle('hidden')" class="bg-pink-600 text-white px-5 py-2.5 rounded-xl shadow-lg hover:bg-pink-700 transition font-medium flex items-center gap-2">
-            <i class="fas fa-plus"></i> Tambah Produk
-        </button>
-    <?php endif; ?>
-</div>
-
-<!-- Form Tambah/Edit -->
-<div id="form-container" class="<?= $editData ? '' : 'hidden' ?> mb-8 bg-white p-6 rounded-2xl shadow-sm border border-gray-100 animate-fade-in-up">
-    <h3 class="text-lg font-bold text-gray-800 mb-6 border-b pb-4">
-        <i class="fas <?= $editData ? 'fa-edit' : 'fa-plus-circle' ?> text-pink-600 mr-2"></i>
-        <?= $editData ? 'Edit Produk' : 'Tambah Produk Baru' ?>
-    </h3>
-    <form action="" method="POST" enctype="multipart/form-data" class="space-y-6">
-        <?php if($editData): ?>
-            <input type="hidden" name="id" value="<?= $editData['id'] ?>">
-            <input type="hidden" name="edit_product" value="1">
-        <?php else: ?>
-            <input type="hidden" name="add_product" value="1">
-        <?php endif; ?>
-
-        <!-- INFORMASI DASAR -->
-        <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
-            <div>
-                <label class="block text-sm font-bold text-gray-700 mb-2">Nama Produk</label>
-                <input type="text" name="name" required value="<?= $editData['name'] ?? '' ?>" class="w-full rounded-xl border-gray-300 p-3 bg-gray-50 focus:ring-pink-500">
-            </div>
-            <div>
-                <label class="block text-sm font-bold text-gray-700 mb-2">Harga Utama (Rp)</label>
-                <input type="number" name="price" required value="<?= $editData['price'] ?? '' ?>" class="w-full rounded-xl border-gray-300 p-3 bg-gray-50 focus:ring-pink-500">
-            </div>
-            <div>
-                <label class="block text-sm font-bold text-gray-700 mb-2">Kategori</label>
-                <input type="text" name="category" required value="<?= $editData['category'] ?? '' ?>" class="w-full rounded-xl border-gray-300 p-3 bg-gray-50 focus:ring-pink-500">
-            </div>
-            
-            <!-- GAMBAR UTAMA -->
-            <div class="bg-gray-50 p-3 rounded-xl border border-gray-200">
-                <label class="block text-sm font-bold text-gray-700 mb-2">Gambar Produk Utama</label>
-                <div class="flex items-center gap-4">
-                    <input type="file" name="image" class="w-full text-xs text-gray-500 file:mr-4 file:py-2 file:px-4 file:rounded-full file:border-0 file:bg-pink-100 file:text-pink-700 hover:file:bg-pink-200">
-                    <?php if($editData && $editData['image']): ?>
-                        <img src="<?= $editData['image'] ?>" class="h-16 w-16 object-cover rounded-lg border shadow-sm">
-                    <?php endif; ?>
-                </div>
-            </div>
-        </div>
+    <div class="flex h-screen overflow-hidden">
         
-        <!-- PENGATURAN FITUR (Status, PO, Custom) -->
-        <div class="bg-gray-50 p-5 rounded-xl border border-gray-200">
-            <h4 class="font-bold text-gray-800 mb-4 flex items-center gap-2"><i class="fas fa-cogs"></i> Pengaturan Dasar</h4>
-            <div class="flex flex-wrap gap-6">
-                <!-- Toggle Aktif -->
-                <label class="flex items-center cursor-pointer">
-                    <div class="relative">
-                        <input type="checkbox" name="is_active" class="sr-only" <?= (!isset($editData) || $editData['is_active']) ? 'checked' : '' ?>>
-                        <div class="w-10 h-6 bg-gray-300 rounded-full shadow-inner toggle-bg"></div>
-                        <div class="dot absolute w-4 h-4 bg-white rounded-full shadow -left-1 -top-1 transition"></div>
-                    </div>
-                    <div class="ml-3 text-sm font-medium text-gray-700">Tampil di Web</div>
-                </label>
+        <!-- PANGGIL SIDEBAR -->
+        <?php include __DIR__ . '/../layout/sidebar.php'; ?>
 
-                <!-- Toggle Custom -->
-                <label class="flex items-center cursor-pointer">
-                    <input type="checkbox" name="is_custom" class="rounded text-pink-600 h-5 w-5 focus:ring-pink-500" <?= ($editData['is_custom'] ?? false) ? 'checked' : '' ?>>
-                    <span class="ml-2 text-sm text-gray-700">Bisa Custom Design</span>
-                </label>
-
-                <!-- Toggle PO -->
-                <div class="flex items-center gap-3">
-                    <label class="flex items-center cursor-pointer">
-                        <input type="checkbox" name="is_preorder" id="is_preorder" class="rounded text-orange-600 h-5 w-5 focus:ring-orange-500" <?= ($editData['is_preorder'] ?? false) ? 'checked' : '' ?> onchange="toggleInput('po_input_box', this.checked)">
-                        <span class="ml-2 text-sm text-gray-700">Pre-Order</span>
-                    </label>
-                    <div id="po_input_box" class="<?= ($editData['is_preorder'] ?? false) ? '' : 'hidden' ?> flex items-center gap-2">
-                        <input type="number" name="po_days" value="<?= $editData['po_days'] ?? '12' ?>" class="w-16 text-sm rounded-lg border-gray-300 p-1.5 focus:ring-orange-500">
-                        <span class="text-xs text-gray-500">Hari</span>
-                    </div>
-                </div>
-            </div>
-        </div>
-
-        <!-- PACKAGING EXTRA (BOX & KAYU) -->
-        <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+        <!-- MAIN CONTENT -->
+        <main class="flex-1 ml-64 overflow-x-hidden overflow-y-auto bg-[#F9FAFB] p-8">
             
-            <!-- 1. PENGATURAN BOX -->
-            <div class="border border-indigo-100 rounded-xl p-5 bg-indigo-50/30">
-                <div class="flex items-center justify-between mb-4">
-                    <label class="flex items-center cursor-pointer font-bold text-indigo-900">
-                        <input type="checkbox" name="has_box" class="rounded text-indigo-600 h-5 w-5 focus:ring-indigo-500" <?= ($editData['has_box'] ?? false) ? 'checked' : '' ?> onchange="toggleInput('box_config', this.checked)">
-                        <span class="ml-2">Tawarkan Include Box</span>
-                    </label>
-                    <i class="fas fa-gift text-indigo-200 text-2xl"></i>
+            <!-- Notifikasi -->
+            <?php if (function_exists('getFlash') && ($flash = getFlash())): ?>
+                <div class="mb-6 p-4 rounded-lg border <?= $flash['type'] == 'success' ? 'bg-green-50 border-green-200 text-green-700' : 'bg-red-50 border-red-200 text-red-700' ?> flex items-center gap-3 shadow-sm font-medium">
+                    <i class="fas <?= $flash['type'] == 'success' ? 'fa-check' : 'fa-exclamation' ?>"></i> <?= $flash['msg'] ?>
                 </div>
-                
-                <div id="box_config" class="<?= ($editData['has_box'] ?? false) ? '' : 'hidden' ?> space-y-3 pl-7 border-l-2 border-indigo-200">
-                    <div>
-                        <label class="block text-xs font-bold text-indigo-700 uppercase mb-1">Harga Box (Per Item)</label>
-                        <input type="number" name="box_price" value="<?= $editData['box_price'] ?? 0 ?>" class="w-full rounded-lg border-indigo-200 p-2 text-sm">
-                    </div>
-                    <div>
-                        <label class="block text-xs font-bold text-indigo-700 uppercase mb-1">Foto Box</label>
-                        <input type="file" name="box_image" class="w-full text-xs text-gray-500">
-                        <?php if($editData && !empty($editData['box_image'])): ?>
-                            <div class="mt-2">
-                                <span class="text-[10px] text-gray-400">Gambar saat ini:</span>
-                                <img src="<?= $editData['box_image'] ?>" class="h-12 w-12 object-cover rounded border">
-                            </div>
-                        <?php endif; ?>
-                    </div>
-                </div>
-            </div>
-
-            <!-- 2. PENGATURAN KEMASAN KAYU -->
-            <div class="border border-amber-100 rounded-xl p-5 bg-amber-50/30">
-                <div class="flex items-center justify-between mb-4">
-                    <label class="flex items-center cursor-pointer font-bold text-amber-900">
-                        <input type="checkbox" name="has_wood_packing" class="rounded text-amber-600 h-5 w-5 focus:ring-amber-500" <?= ($editData['has_wood_packing'] ?? false) ? 'checked' : '' ?> onchange="toggleInput('wood_config', this.checked)">
-                        <span class="ml-2">Tawarkan Kemasan Kayu</span>
-                    </label>
-                    <i class="fas fa-cube text-amber-200 text-2xl"></i>
-                </div>
-                
-                <div id="wood_config" class="<?= ($editData['has_wood_packing'] ?? false) ? '' : 'hidden' ?> space-y-3 pl-7 border-l-2 border-amber-200">
-                    <div class="grid grid-cols-2 gap-3">
-                        <div>
-                            <label class="block text-[10px] font-bold text-amber-800 uppercase mb-1">Harga Packing</label>
-                            <input type="number" name="wood_price" value="<?= $editData['wood_price'] ?? 0 ?>" class="w-full rounded-lg border-amber-200 p-2 text-sm">
-                        </div>
-                        <div>
-                            <label class="block text-[10px] font-bold text-amber-800 uppercase mb-1">Kapasitas (Qty/Pack)</label>
-                            <input type="number" name="wood_capacity" value="<?= $editData['wood_capacity'] ?? 10 ?>" class="w-full rounded-lg border-amber-200 p-2 text-sm" placeholder="Contoh: 10">
-                        </div>
-                    </div>
-                    <p class="text-[10px] text-amber-600 italic leading-tight">
-                        *Logika: Jika diisi 10, maka pembelian 1-10 pcs butuh 1 pack, 11-20 butuh 2 pack, dst.
-                    </p>
-                    <div>
-                        <label class="block text-xs font-bold text-amber-800 uppercase mb-1">Foto Packing Kayu</label>
-                        <input type="file" name="wood_image" class="w-full text-xs text-gray-500">
-                        <?php if($editData && !empty($editData['wood_image'])): ?>
-                            <div class="mt-2">
-                                <span class="text-[10px] text-gray-400">Gambar saat ini:</span>
-                                <img src="<?= $editData['wood_image'] ?>" class="h-12 w-12 object-cover rounded border">
-                            </div>
-                        <?php endif; ?>
-                    </div>
-                </div>
-            </div>
-
-        </div>
-
-        <div>
-            <label class="block text-sm font-bold text-gray-700 mb-2">Deskripsi Lengkap</label>
-            <textarea name="desc" rows="4" class="w-full rounded-xl border-gray-300 p-3 bg-gray-50 focus:ring-pink-500"><?= $editData['description'] ?? '' ?></textarea>
-        </div>
-
-        <div class="flex justify-end gap-3 pt-6 border-t border-gray-100">
-            <?php if($editData): ?>
-                <a href="<?= BASE_URL ?>/admin-products" class="px-6 py-2.5 bg-gray-100 text-gray-600 rounded-xl font-bold hover:bg-gray-200 transition">Batal</a>
             <?php endif; ?>
-            <button type="submit" class="bg-gray-900 text-white px-10 py-2.5 rounded-xl hover:bg-black font-bold transition shadow-lg">
-                <?= $editData ? 'Simpan Perubahan' : 'Terbitkan Produk' ?>
-            </button>
-        </div>
-    </form>
-</div>
 
-<!-- Tabel Daftar Produk -->
-<div class="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden">
-    <div class="overflow-x-auto">
-        <table class="min-w-full divide-y divide-gray-200">
-            <thead class="bg-gray-50">
-                <tr>
-                    <th class="px-6 py-4 text-left text-xs font-bold text-gray-400 uppercase">Info Produk</th>
-                    <th class="px-6 py-4 text-center text-xs font-bold text-gray-400 uppercase">Harga Dasar</th>
-                    <th class="px-6 py-4 text-left text-xs font-bold text-gray-400 uppercase">Add-ons</th>
-                    <th class="px-6 py-4 text-center text-xs font-bold text-gray-400 uppercase">Status</th>
-                    <th class="px-6 py-4 text-right text-xs font-bold text-gray-400 uppercase">Aksi</th>
-                </tr>
-            </thead>
-            <tbody class="divide-y divide-gray-200">
-                <?php foreach($products as $p): ?>
-                <tr class="hover:bg-gray-50 transition group">
-                    <td class="px-6 py-4">
-                        <div class="flex items-center gap-4">
-                            <div class="relative">
-                                <img class="h-12 w-12 rounded-lg object-cover border border-gray-200 group-hover:scale-110 transition" src="<?= $p['image'] ?>">
-                                <?php if($p['is_preorder']): ?>
-                                    <span class="absolute -top-2 -right-2 bg-orange-500 text-white text-[8px] font-bold px-1.5 py-0.5 rounded-full shadow-sm">PO</span>
+            <!-- ================= VIEW: LIST PRODUK ================= -->
+            <?php if ($view == 'list'): ?>
+                <div class="flex justify-between items-center mb-8 bg-white p-4 rounded-xl shadow-sm border border-gray-100">
+                    <div>
+                        <h2 class="text-xl font-bold text-gray-800">Daftar Produk</h2>
+                        <p class="text-xs text-gray-500">Kelola katalog barang yang dijual.</p>
+                    </div>
+                    <a href="?view=add" class="bg-[#DB2777] text-white px-4 py-2 rounded-lg text-sm font-bold shadow hover:bg-[#BE185D] transition">
+                        <i class="fas fa-plus mr-1"></i> Tambah Produk
+                    </a>
+                </div>
+
+                <div class="bg-white rounded-xl shadow-sm border border-gray-100 overflow-hidden">
+                    <div class="overflow-x-auto">
+                        <table class="w-full text-sm text-left text-gray-500">
+                            <thead class="text-xs text-gray-700 uppercase bg-gray-50 border-b">
+                                <tr>
+                                    <th class="px-6 py-3">Produk</th>
+                                    <th class="px-6 py-3">Kategori</th>
+                                    <th class="px-6 py-3">Harga</th>
+                                    <th class="px-6 py-3">Status</th>
+                                    <th class="px-6 py-3 text-center">Aksi</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <?php 
+                                $products = getProducts();
+                                if(empty($products)): 
+                                ?>
+                                    <tr><td colspan="5" class="px-6 py-8 text-center text-gray-400">Belum ada produk. Silakan tambah baru.</td></tr>
+                                <?php else: ?>
+                                    <?php foreach($products as $p): ?>
+                                    <tr class="bg-white border-b hover:bg-gray-50">
+                                        <td class="px-6 py-4 font-medium text-gray-900 flex items-center gap-3">
+                                            <img src="<?= $p['image'] ?>" class="w-10 h-10 rounded object-cover border">
+                                            <div class="truncate max-w-xs" title="<?= htmlspecialchars($p['name']) ?>">
+                                                <?= htmlspecialchars($p['name']) ?>
+                                            </div>
+                                        </td>
+                                        <td class="px-6 py-4">
+                                            <span class="bg-gray-100 text-gray-600 px-2 py-1 rounded text-xs font-bold uppercase"><?= htmlspecialchars($p['category']) ?></span>
+                                        </td>
+                                        <td class="px-6 py-4 font-mono text-[#DB2777] font-bold"><?= formatRupiah($p['price']) ?></td>
+                                        <td class="px-6 py-4">
+                                            <?php if($p['is_preorder']): ?>
+                                                <span class="bg-yellow-100 text-yellow-800 text-xs font-bold px-2 py-1 rounded border border-yellow-200">PO <?= $p['po_days'] ?> Hari</span>
+                                            <?php else: ?>
+                                                <span class="bg-green-100 text-green-800 text-xs font-bold px-2 py-1 rounded border border-green-200">Ready</span>
+                                            <?php endif; ?>
+                                        </td>
+                                        <td class="px-6 py-4 text-center">
+                                            <a href="?delete=<?= $p['id'] ?>" onclick="return confirm('Yakin hapus produk ini?')" class="text-red-600 hover:text-red-900 mx-1 p-2 bg-red-50 rounded-full hover:bg-red-100 transition"><i class="fas fa-trash"></i></a>
+                                        </td>
+                                    </tr>
+                                    <?php endforeach; ?>
                                 <?php endif; ?>
-                            </div>
-                            <div>
-                                <div class="text-sm font-bold text-gray-900"><?= $p['name'] ?></div>
-                                <div class="text-[10px] text-gray-400 uppercase tracking-wide"><?= $p['category'] ?></div>
-                            </div>
-                        </div>
-                    </td>
-                    <td class="px-6 py-4 text-center text-sm font-bold text-gray-700"><?= formatRupiah($p['price']) ?></td>
-                    <td class="px-6 py-4 text-sm">
-                        <div class="flex flex-col gap-1">
-                            <?php if($p['has_box']): ?>
-                                <span class="text-[10px] flex items-center gap-1 text-indigo-600 bg-indigo-50 px-2 py-0.5 rounded w-fit">
-                                    <i class="fas fa-gift"></i> Box (+<?= formatRupiah($p['box_price']) ?>)
-                                </span>
-                            <?php endif; ?>
-                            <?php if($p['has_wood_packing']): ?>
-                                <span class="text-[10px] flex items-center gap-1 text-amber-700 bg-amber-50 px-2 py-0.5 rounded w-fit">
-                                    <i class="fas fa-cube"></i> Kayu (+<?= formatRupiah($p['wood_price']) ?>/<?= $p['wood_capacity'] ?>pcs)
-                                </span>
-                            <?php endif; ?>
-                            <?php if(!$p['has_box'] && !$p['has_wood_packing']): ?>
-                                <span class="text-[10px] text-gray-400 italic">- Standard -</span>
-                            <?php endif; ?>
-                        </div>
-                    </td>
-                    <td class="px-6 py-4 text-center">
-                        <a href="?route=admin-products&action=toggle_status&id=<?= $p['id'] ?>" 
-                           class="inline-flex items-center px-3 py-1 rounded-full text-[10px] font-bold transition-all border <?= ($p['is_active'] ?? 1) ? 'bg-green-50 text-green-700 border-green-200 hover:bg-green-100' : 'bg-gray-50 text-gray-400 border-gray-200 hover:bg-gray-100' ?>">
-                            <div class="w-1.5 h-1.5 rounded-full mr-1.5 <?= ($p['is_active'] ?? 1) ? 'bg-green-500' : 'bg-gray-400' ?>"></div>
-                            <?= ($p['is_active'] ?? 1) ? 'Aktif' : 'Non-Aktif' ?>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+
+            <!-- ================= VIEW: TAMBAH PRODUK ================= -->
+            <?php elseif ($view == 'add'): ?>
+                <div class="max-w-5xl mx-auto">
+                    <div class="flex items-center gap-4 mb-6">
+                        <a href="?view=list" class="bg-white border border-gray-200 text-gray-600 px-3 py-2 rounded-lg hover:bg-gray-50 transition">
+                            <i class="fas fa-arrow-left"></i> Kembali
                         </a>
-                    </td>
-                    <td class="px-6 py-4 text-right text-sm">
-                        <div class="flex justify-end gap-3">
-                            <a href="?route=admin-products&action=edit&id=<?= $p['id'] ?>" class="text-gray-400 hover:text-indigo-600 transition" title="Edit"><i class="fas fa-pen"></i></a>
-                            <a href="?route=admin-products&action=delete&id=<?= $p['id'] ?>" onclick="return confirm('Hapus produk ini?')" class="text-gray-400 hover:text-red-500 transition" title="Hapus"><i class="fas fa-trash-alt"></i></a>
+                        <h2 class="text-xl font-bold text-gray-800">Tambah Produk Baru</h2>
+                    </div>
+
+                    <form action="" method="POST" enctype="multipart/form-data">
+                        <input type="hidden" name="action" value="create">
+                        
+                        <div class="grid grid-cols-1 lg:grid-cols-3 gap-8">
+                            
+                            <!-- KOLOM KIRI: Upload Gambar Utama -->
+                            <div class="lg:col-span-1 space-y-6">
+                                <div class="bg-white p-6 rounded-2xl shadow-sm border border-gray-100">
+                                    <label class="block text-sm font-bold text-gray-700 mb-2">Foto Utama (Wajib)</label>
+                                    <div class="border-2 border-dashed border-gray-300 rounded-xl p-4 text-center hover:bg-gray-50 transition cursor-pointer relative group h-64 flex flex-col justify-center items-center bg-gray-50">
+                                        <input type="file" name="image" required accept="image/*" class="absolute inset-0 w-full h-full opacity-0 cursor-pointer z-10" onchange="previewImage(this, 'imgPreview')">
+                                        <img id="imgPreview" class="absolute inset-0 w-full h-full object-contain p-2 hidden rounded-xl">
+                                        <div class="text-gray-400 group-hover:text-[#DB2777]">
+                                            <i class="fas fa-cloud-upload-alt text-4xl mb-2"></i>
+                                            <p class="text-xs">Klik upload (Max 2MB)</p>
+                                        </div>
+                                    </div>
+                                    <p class="text-xs text-gray-400 mt-2 text-center">*Otomatis dikompres ke WebP</p>
+                                </div>
+
+                                <!-- Opsi Custom -->
+                                <div class="bg-white p-6 rounded-2xl shadow-sm border border-gray-100">
+                                    <h3 class="font-bold text-gray-800 mb-3 border-b pb-2">Fitur Produk</h3>
+                                    
+                                    <div class="space-y-4">
+                                        <label class="flex items-center cursor-pointer justify-between p-3 border rounded-lg hover:bg-gray-50">
+                                            <span class="text-sm font-medium text-gray-700">Pre-Order System?</span>
+                                            <div class="flex items-center gap-2">
+                                                <input type="number" name="po_days" id="poInput" class="w-16 p-1 border rounded text-xs text-center hidden" placeholder="Hari">
+                                                <input type="checkbox" name="is_preorder" class="w-5 h-5 text-[#DB2777] rounded focus:ring-[#DB2777]" onchange="document.getElementById('poInput').classList.toggle('hidden')">
+                                            </div>
+                                        </label>
+
+                                        <label class="flex items-center cursor-pointer justify-between p-3 border rounded-lg hover:bg-gray-50">
+                                            <span class="text-sm font-medium text-gray-700">Bisa Custom Nama?</span>
+                                            <input type="checkbox" name="is_custom" class="w-5 h-5 text-[#DB2777] rounded focus:ring-[#DB2777]" checked>
+                                        </label>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- KOLOM KANAN: Detail & Packaging -->
+                            <div class="lg:col-span-2 space-y-6">
+                                <div class="bg-white p-6 rounded-2xl shadow-sm border border-gray-100 space-y-4">
+                                    <h3 class="font-bold text-gray-800 border-b pb-2">Informasi Produk</h3>
+                                    
+                                    <div>
+                                        <label class="block text-xs font-bold text-gray-500 uppercase mb-1">Nama Produk</label>
+                                        <input type="text" name="name" required class="w-full rounded-lg border-gray-300 p-2.5 bg-gray-50 focus:ring-[#DB2777] focus:border-[#DB2777]" placeholder="Contoh: Mug Keramik Aesthetic">
+                                    </div>
+
+                                    <div class="grid grid-cols-2 gap-4">
+                                        <div>
+                                            <label class="block text-xs font-bold text-gray-500 uppercase mb-1">Harga (Rp)</label>
+                                            <input type="number" name="price" required class="w-full rounded-lg border-gray-300 p-2.5 bg-gray-50" placeholder="50000">
+                                        </div>
+                                        <div>
+                                            <label class="block text-xs font-bold text-gray-500 uppercase mb-1">Kategori (Ketik Manual)</label>
+                                            <input type="text" name="category" required class="w-full rounded-lg border-gray-300 p-2.5 bg-gray-50" placeholder="Contoh: Wedding, Hampers..." list="catList">
+                                            <datalist id="catList">
+                                                <option value="Wedding">
+                                                <option value="Birthday">
+                                                <option value="Hampers">
+                                                <option value="Corporate">
+                                            </datalist>
+                                        </div>
+                                    </div>
+
+                                    <div>
+                                        <label class="block text-xs font-bold text-gray-500 uppercase mb-1">Deskripsi Lengkap</label>
+                                        <textarea name="description" rows="4" class="w-full rounded-lg border-gray-300 p-2.5 bg-gray-50" placeholder="Jelaskan detail produk..."></textarea>
+                                    </div>
+                                </div>
+
+                                <!-- PACKAGING OPTIONS -->
+                                <div class="bg-white p-6 rounded-2xl shadow-sm border border-gray-100">
+                                    <h3 class="font-bold text-gray-800 mb-4 border-b pb-2 flex items-center gap-2">
+                                        <i class="fas fa-box-open text-orange-500"></i> Opsi Tambahan (Packaging)
+                                    </h3>
+                                    
+                                    <div class="space-y-6">
+                                        <!-- BOX EKSKLUSIF -->
+                                        <div class="border rounded-xl p-4 hover:border-orange-300 transition bg-orange-50/30">
+                                            <label class="flex items-center gap-2 cursor-pointer mb-3">
+                                                <input type="checkbox" name="has_box" class="w-5 h-5 text-orange-500 rounded focus:ring-orange-500" onchange="togglePack('boxOpts')">
+                                                <span class="font-bold text-gray-700">Sediakan Box Eksklusif?</span>
+                                            </label>
+                                            
+                                            <div id="boxOpts" class="hidden pl-7 space-y-3">
+                                                <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                                                    <div>
+                                                        <label class="block text-xs text-gray-500 mb-1">Harga Tambahan Box</label>
+                                                        <input type="number" name="box_price" class="w-full rounded border-gray-300 p-2 text-sm" placeholder="Contoh: 15000">
+                                                    </div>
+                                                    <div>
+                                                        <label class="block text-xs text-gray-500 mb-1">Foto Box (Opsional)</label>
+                                                        <input type="file" name="box_image" accept="image/*" class="w-full text-xs text-gray-500 file:mr-2 file:py-1 file:px-3 file:rounded-full file:bg-white file:border file:border-gray-300">
+                                                    </div>
+                                                </div>
+                                            </div>
+                                        </div>
+
+                                        <!-- PACKING KAYU -->
+                                        <div class="border rounded-xl p-4 hover:border-brown-400 transition bg-stone-50">
+                                            <label class="flex items-center gap-2 cursor-pointer mb-3">
+                                                <input type="checkbox" name="has_wood" class="w-5 h-5 text-[#5C504D] rounded focus:ring-[#5C504D]" onchange="togglePack('woodOpts')">
+                                                <span class="font-bold text-gray-700">Sediakan Packing Kayu?</span>
+                                            </label>
+                                            
+                                            <div id="woodOpts" class="hidden pl-7 space-y-3">
+                                                <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                                                    <div>
+                                                        <label class="block text-xs text-gray-500 mb-1">Biaya Packing Kayu</label>
+                                                        <input type="number" name="wood_price" class="w-full rounded border-gray-300 p-2 text-sm" placeholder="Contoh: 25000">
+                                                    </div>
+                                                    <div>
+                                                        <label class="block text-xs text-gray-500 mb-1">Foto Packing (Opsional)</label>
+                                                        <input type="file" name="wood_image" accept="image/*" class="w-full text-xs text-gray-500 file:mr-2 file:py-1 file:px-3 file:rounded-full file:bg-white file:border file:border-gray-300">
+                                                    </div>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <div class="flex justify-end pt-4">
+                                    <button type="submit" class="bg-[#DB2777] text-white px-8 py-3 rounded-xl font-bold shadow-lg hover:bg-[#BE185D] transition transform hover:scale-105 flex items-center gap-2 w-full justify-center md:w-auto">
+                                        <i class="fas fa-save"></i> Simpan Produk
+                                    </button>
+                                </div>
+                            </div>
                         </div>
-                    </td>
-                </tr>
-                <?php endforeach; ?>
-            </tbody>
-        </table>
+                    </form>
+                </div>
+
+                <script>
+                    function previewImage(input, targetId) {
+                        const preview = document.getElementById(targetId);
+                        if (input.files && input.files[0]) {
+                            const reader = new FileReader();
+                            reader.onload = function(e) {
+                                preview.src = e.target.result;
+                                preview.classList.remove('hidden');
+                            }
+                            reader.readAsDataURL(input.files[0]);
+                        }
+                    }
+
+                    function togglePack(id) {
+                        const el = document.getElementById(id);
+                        if (el.classList.contains('hidden')) {
+                            el.classList.remove('hidden');
+                        } else {
+                            el.classList.add('hidden');
+                        }
+                    }
+                </script>
+            <?php endif; ?>
+
+        </main>
     </div>
-</div>
-
-<script>
-function toggleInput(id, isChecked) {
-    const el = document.getElementById(id);
-    if(isChecked) {
-        el.classList.remove('hidden');
-        el.classList.add('animate-fade-in');
-    } else {
-        el.classList.add('hidden');
-    }
-}
-</script>
-
-<style>
-/* Custom Toggle Style */
-.toggle-bg { transition: background-color 0.2s; }
-input:checked + .toggle-bg { background-color: #10B981; }
-input:checked + .toggle-bg + .dot { transform: translateX(100%); }
-</style>
-
-<?php renderAdminFooter(); ?>
+</body>
+</html>

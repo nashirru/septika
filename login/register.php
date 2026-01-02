@@ -8,14 +8,18 @@ if (isset($_SESSION['user'])) {
 
 // Logic Register
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['register'])) {
-    $username = $_POST['username'];
+    $username = trim($_POST['username']);
+    $email    = trim($_POST['email']); // UPDATE: Tangkap input email
     $password = $_POST['password'];
     $confirm  = $_POST['confirm_password'];
 
     if ($password !== $confirm) {
         setFlash('Konfirmasi password tidak cocok!', 'error');
     } else {
-        $result = registerUser($username, $password);
+        // UPDATE: Panggil fungsi dengan 3 parameter (Username, Password, Email)
+        // Fungsi ini ada di functions.php yang sudah kita update sebelumnya
+        $result = registerUser($username, $password, $email);
+        
         if ($result['status']) {
             setFlash($result['msg'], 'success');
             redirect('/login');
@@ -47,7 +51,7 @@ $siteName = defined('APP_NAME') ? APP_NAME : 'Septika';
         <!-- Header -->
         <div class="text-center mb-8">
             <h1 class="font-serif text-4xl font-bold text-primary mb-2">Join Us!</h1>
-            <p class="text-gray-500 text-sm">Buat akun untuk mulai berbelanja.</p>
+            <p class="text-gray-500 text-sm">Buat akun agar riwayat pesananmu tersimpan.</p>
         </div>
 
         <!-- Register Card -->
@@ -72,6 +76,15 @@ $siteName = defined('APP_NAME') ? APP_NAME : 'Septika';
                         placeholder="Pilih username unik">
                 </div>
 
+                <!-- UPDATE: Input Email -->
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-2">Email <span class="text-red-500">*</span></label>
+                    <input type="email" name="email" required 
+                        class="block w-full px-4 py-3 border border-gray-200 rounded-xl text-gray-900 placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent transition bg-white/50" 
+                        placeholder="nama@email.com (Gunakan email yang sama saat checkout)">
+                    <p class="text-[10px] text-gray-500 mt-1 italic ml-1">Gunakan email yang sama dengan pesanan tamu agar riwayat muncul otomatis.</p>
+                </div>
+
                 <!-- Password -->
                 <div>
                     <label class="block text-sm font-medium text-gray-700 mb-2">Password</label>
@@ -91,7 +104,7 @@ $siteName = defined('APP_NAME') ? APP_NAME : 'Septika';
                 <!-- Submit -->
                 <div class="pt-2">
                     <button type="submit" name="register" class="w-full flex justify-center py-3 px-4 border border-transparent rounded-xl shadow-sm text-sm font-bold text-white bg-primary hover:bg-pink-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-primary transition-all duration-300 transform hover:-translate-y-1 hover:shadow-lg">
-                        Daftar Sekarang
+                        Daftar & Gabung Pesanan
                     </button>
                 </div>
 

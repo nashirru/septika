@@ -1,7 +1,8 @@
 <?php
 // admin/dashboard.php
 requireAdmin();
-renderAdminSidebar('Dashboard', 'dashboard'); // Panggil layout sidebar
+
+$activePage = 'dashboard'; // Penanda sidebar
 
 $productCount = 0;
 $products = getProducts();
@@ -11,65 +12,105 @@ $orderCount = 0;
 $orders = getAllOrders();
 if($orders) $orderCount = count($orders);
 ?>
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Dashboard - Admin Panel</title>
+    <?php include __DIR__ . '/../assets/assets.php'; ?>
+    <style>
+        .custom-scrollbar::-webkit-scrollbar { width: 5px; }
+        .custom-scrollbar::-webkit-scrollbar-track { background: #111827; }
+        .custom-scrollbar::-webkit-scrollbar-thumb { background: #374151; border-radius: 10px; }
+        .custom-scrollbar::-webkit-scrollbar-thumb:hover { background: #DB2777; }
+        .dashboard-card { transition: all 0.3s ease; border: 1px solid #F3F4F6; }
+        .dashboard-card:hover { transform: translateY(-5px); box-shadow: 0 10px 25px -5px rgba(0,0,0,0.1); border-color: #FBCFE8; }
+    </style>
+</head>
+<body class="bg-[#F9FAFB] font-sans text-gray-800">
 
-<div class="grid grid-cols-1 md:grid-cols-3 gap-6">
-    <!-- Card Produk -->
-    <a href="<?= BASE_URL ?>/admin-products" class="bg-white p-6 rounded-2xl shadow-sm border border-gray-100 hover:shadow-lg transition group">
-        <div class="flex items-center justify-between">
-            <div>
-                <p class="text-sm font-medium text-gray-500">Total Produk</p>
-                <p class="text-3xl font-bold text-gray-900 mt-1"><?= $productCount ?></p>
-            </div>
-            <div class="p-4 bg-pink-50 rounded-2xl text-primary group-hover:bg-primary group-hover:text-white transition">
-                <svg xmlns="http://www.w3.org/2000/svg" class="h-8 w-8" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4" />
-                </svg>
-            </div>
-        </div>
-        <div class="mt-6 pt-4 border-t border-gray-50 flex justify-between items-center">
-            <span class="text-sm font-medium text-gray-600">Lihat Semua</span>
-            <span class="text-primary text-xl">&rarr;</span>
-        </div>
-    </a>
+    <div class="flex h-screen overflow-hidden">
+        
+        <!-- PANGGIL SIDEBAR PARTIAL DI SINI -->
+        <!-- Perhatikan pathnya berbeda sedikit karena ini di root admin -->
+        <?php include __DIR__ . '/layout/sidebar.php'; ?>
 
-    <!-- Card Orders -->
-    <a href="<?= BASE_URL ?>/admin-orders" class="bg-white p-6 rounded-2xl shadow-sm border border-gray-100 hover:shadow-lg transition group">
-        <div class="flex items-center justify-between">
-            <div>
-                <p class="text-sm font-medium text-gray-500">Pesanan Masuk</p>
-                <p class="text-3xl font-bold text-gray-900 mt-1"><?= $orderCount ?></p>
+        <!-- MAIN CONTENT -->
+        <main class="flex-1 ml-64 overflow-x-hidden overflow-y-auto bg-[#F9FAFB] p-8">
+            
+            <div class="flex justify-between items-center mb-8 bg-white p-4 rounded-xl shadow-sm border border-gray-100">
+                <div>
+                    <h2 class="text-xl font-bold text-gray-800 flex items-center gap-2">
+                        Dashboard Ringkasan
+                    </h2>
+                    <p class="text-xs text-gray-500">Selamat datang kembali, Admin.</p>
+                </div>
+                <div class="flex items-center gap-3">
+                    <div class="w-10 h-10 rounded-full bg-[#FFF0F5] flex items-center justify-center text-[#DB2777] font-bold shadow-sm border border-[#FBCFE8]">
+                        <i class="fas fa-user"></i>
+                    </div>
+                    <div class="text-sm">
+                        <p class="font-bold text-gray-700">Administrator</p>
+                        <p class="text-xs text-green-500 flex items-center gap-1"><i class="fas fa-circle text-[6px]"></i> Online</p>
+                    </div>
+                </div>
             </div>
-            <div class="p-4 bg-purple-50 rounded-2xl text-purple-600 group-hover:bg-purple-600 group-hover:text-white transition">
-                <svg xmlns="http://www.w3.org/2000/svg" class="h-8 w-8" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M16 11V7a4 4 0 00-8 0v4M5 9h14l1 12H4L5 9z" />
-                </svg>
-            </div>
-        </div>
-        <div class="mt-6 pt-4 border-t border-gray-50 flex justify-between items-center">
-            <span class="text-sm font-medium text-gray-600">Proses Pesanan</span>
-            <span class="text-purple-600 text-xl">&rarr;</span>
-        </div>
-    </a>
 
-    <!-- Card Settings -->
-    <a href="<?= BASE_URL ?>/admin-settings" class="bg-white p-6 rounded-2xl shadow-sm border border-gray-100 hover:shadow-lg transition group">
-        <div class="flex items-center justify-between">
-            <div>
-                <p class="text-sm font-medium text-gray-500">Pengaturan</p>
-                <p class="text-3xl font-bold text-gray-900 mt-1">Config</p>
-            </div>
-            <div class="p-4 bg-blue-50 rounded-2xl text-blue-600 group-hover:bg-blue-600 group-hover:text-white transition">
-                <svg xmlns="http://www.w3.org/2000/svg" class="h-8 w-8" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z" />
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
-                </svg>
-            </div>
-        </div>
-        <div class="mt-6 pt-4 border-t border-gray-50 flex justify-between items-center">
-            <span class="text-sm font-medium text-gray-600">Ubah Konfigurasi</span>
-            <span class="text-blue-600 text-xl">&rarr;</span>
-        </div>
-    </a>
-</div>
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+                <!-- Card Produk -->
+                <a href="<?= BASE_URL ?>/admin-products" class="dashboard-card bg-white p-6 rounded-2xl shadow-sm flex flex-col justify-between group h-full">
+                    <div class="flex items-center justify-between mb-4">
+                        <div>
+                            <p class="text-xs font-bold text-gray-400 uppercase tracking-wider">Total Produk</p>
+                            <p class="text-4xl font-bold text-gray-800 mt-2"><?= $productCount ?></p>
+                        </div>
+                        <div class="p-3 bg-pink-50 rounded-xl text-[#DB2777]">
+                            <i class="fas fa-box text-2xl"></i>
+                        </div>
+                    </div>
+                    <div class="mt-auto pt-4 border-t border-gray-50 flex justify-between items-center text-xs font-bold text-gray-400 group-hover:text-[#DB2777] transition">
+                        <span>KELOLA KATALOG</span>
+                        <i class="fas fa-arrow-right"></i>
+                    </div>
+                </a>
 
-<?php renderAdminFooter(); ?>
+                <!-- Card Orders -->
+                <a href="<?= BASE_URL ?>/admin-orders" class="dashboard-card bg-white p-6 rounded-2xl shadow-sm flex flex-col justify-between group h-full">
+                    <div class="flex items-center justify-between mb-4">
+                        <div>
+                            <p class="text-xs font-bold text-gray-400 uppercase tracking-wider">Pesanan Masuk</p>
+                            <p class="text-4xl font-bold text-gray-800 mt-2"><?= $orderCount ?></p>
+                        </div>
+                        <div class="p-3 bg-purple-50 rounded-xl text-purple-600">
+                            <i class="fas fa-shopping-bag text-2xl"></i>
+                        </div>
+                    </div>
+                    <div class="mt-auto pt-4 border-t border-gray-50 flex justify-between items-center text-xs font-bold text-gray-400 group-hover:text-purple-600 transition">
+                        <span>LIHAT PESANAN</span>
+                        <i class="fas fa-arrow-right"></i>
+                    </div>
+                </a>
+
+                <!-- Card Hero -->
+                <a href="<?= BASE_URL ?>/admin-hero" class="dashboard-card bg-white p-6 rounded-2xl shadow-sm flex flex-col justify-between group h-full">
+                    <div class="flex items-center justify-between mb-4">
+                        <div>
+                            <p class="text-xs font-bold text-gray-400 uppercase tracking-wider">Tampilan Depan</p>
+                            <p class="text-lg font-bold text-gray-800 mt-2">Hero & Banner</p>
+                        </div>
+                        <div class="p-3 bg-blue-50 rounded-xl text-blue-600">
+                            <i class="fas fa-image text-2xl"></i>
+                        </div>
+                    </div>
+                    <div class="mt-auto pt-4 border-t border-gray-50 flex justify-between items-center text-xs font-bold text-gray-400 group-hover:text-blue-600 transition">
+                        <span>UBAH HERO</span>
+                        <i class="fas fa-arrow-right"></i>
+                    </div>
+                </a>
+            </div>
+
+        </main>
+    </div>
+</body>
+</html>

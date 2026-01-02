@@ -1,182 +1,338 @@
 <?php
 // pages/about/about.php
+// Full Script Update - Dynamic Image & Smart Admin Routing
+// Programmer Note: Script ini menangani rendering halaman About Us secara dinamis
+// mengambil data dari tabel 'settings' yang dikelola via Admin Panel.
+
 renderHeader('Tentang Kami');
+
+// --- 1. FETCH DYNAMIC CONTENT & IMAGES ---
+// Mengambil data dari database dengan fallback value jika data belum diisi admin.
+// Ini mencegah error visual jika settings masih kosong.
+
+// Text Content
+$aboutTitle   = getSetting('about_title') ?: 'Lebih Dari Sekadar<br>Wadah Minum.';
+$aboutDesc    = getSetting('about_desc') ?: 'Di Septika, kami percaya bahwa setiap benda memiliki nyawa ketika disentuh dengan ketulusan. Berawal dari keinginan sederhana untuk mengubah benda sehari-hari menjadi memori yang bisa digenggam.';
+$aboutStory   = getSetting('about_story') ?: 'Pernahkah Anda menerima souvenir yang akhirnya hanya tersimpan di gudang? Kami pernah. Dan itu menyedihkan.<br><br>Itulah mengapa <strong>Septika</strong> lahir. Kami tidak ingin hanya menjual barang massal. Kami ingin menciptakan <em>karya seni fungsional</em>.';
+$founderQuote = getSetting('about_quote') ?: 'Kami tidak mengirimkan paket, kami mengirimkan kebahagiaan.';
+$founderName  = getSetting('about_founder') ?: 'Septika';
+
+// Image Content (URL dari Database)
+// Default menggunakan Unsplash jika database kosong
+$img1         = getSetting('about_img_1') ?: 'https://images.unsplash.com/photo-1596451190630-186aff535bf2?w=500&q=80';
+$img2         = getSetting('about_img_2') ?: 'https://images.unsplash.com/photo-1602143407151-11115cd4e69b?w=500&q=80';
+$gallery1     = getSetting('about_gallery_1') ?: 'https://images.unsplash.com/photo-1577937927133-66ef06acdf18?w=400&q=80';
+$gallery2     = getSetting('about_gallery_2') ?: 'https://images.unsplash.com/photo-1513201099705-a9746e1e201f?w=400&q=80';
+$founderImg   = getSetting('about_founder_img') ?: 'https://source.unsplash.com/random/100x100/?woman,portrait';
+
+// Admin Contact Data (Untuk Routing JS)
+$admin1Name   = getSetting('admin_1_name') ?: 'Admin Sales';
+$admin1Phone  = getSetting('admin_1_phone') ?: '';
+$admin2Name   = getSetting('admin_2_name') ?: 'Admin Support';
+$admin2Phone  = getSetting('admin_2_phone') ?: '';
+
+// Encode ke JSON agar bisa dibaca JavaScript untuk Modal Selector
+$adminData = json_encode([
+    'admin1' => ['name' => $admin1Name, 'phone' => $admin1Phone],
+    'admin2' => ['name' => $admin2Name, 'phone' => $admin2Phone]
+]);
+
 ?>
 
-<!-- Section 1: Hero Story -->
-<div class="relative bg-white overflow-hidden">
-    <div class="max-w-7xl mx-auto">
-        <div class="relative z-10 pb-8 bg-white sm:pb-16 md:pb-20 lg:max-w-2xl lg:w-full lg:pb-28 xl:pb-32">
-            
-            <svg class="hidden lg:block absolute right-0 inset-y-0 h-full w-48 text-white transform translate-x-1/2" fill="currentColor" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
-                <polygon points="50,0 100,0 50,100 0,100" />
-            </svg>
+<!-- Style Override (Konsisten dengan tema Earth Tone / Pink) -->
+<style>
+    :root {
+        --bg-paper: #F9F7F2;      
+        --text-dark: #433835;     
+        --text-muted: #8C8279;    
+        --accent-dusty: #D4808D;  
+        --accent-soil: #A89F91;   
+        --border-soft: #E5E0D6;   
+    }
 
-            <main class="mt-10 mx-auto max-w-7xl px-4 sm:mt-12 sm:px-6 md:mt-16 lg:mt-20 lg:px-8 xl:mt-28">
-                <div class="sm:text-center lg:text-left animate-fade-in-up">
-                    <span class="inline-block py-1 px-3 rounded-full bg-pink-50 text-primary text-xs font-bold tracking-widest uppercase mb-4">
-                        Our Story
-                    </span>
-                    <h1 class="text-4xl tracking-tight font-extrabold text-gray-900 sm:text-5xl md:text-6xl font-serif leading-tight">
-                        Lebih Dari Sekadar <br>
-                        <span class="text-primary">Wadah Minum.</span>
-                    </h1>
-                    <p class="mt-4 text-base text-gray-500 sm:mt-5 sm:text-lg sm:max-w-xl sm:mx-auto md:mt-5 md:text-xl lg:mx-0 leading-relaxed font-light">
-                        Di <strong>Septika</strong>, kami percaya bahwa setiap benda memiliki nyawa ketika disentuh dengan ketulusan. Berawal dari keinginan sederhana untuk mengubah benda sehari-hari menjadi memori yang bisa digenggam.
-                    </p>
-                    <div class="mt-8 flex flex-col sm:flex-row gap-4 sm:justify-center lg:justify-start">
-                        <a href="#our-journey" class="btn-aesthetic flex items-center justify-center px-8 py-3 border border-transparent text-base font-medium rounded-full text-white bg-primary hover:bg-pink-700 md:py-4 md:text-lg md:px-10 shadow-lg shadow-pink-200">
-                            Baca Cerita Kami
-                        </a>
-                    </div>
-                </div>
-            </main>
-        </div>
-    </div>
+    body {
+        background-color: var(--bg-paper);
+        color: var(--text-dark);
+        line-height: 1.9; /* Sangat longgar untuk kenyamanan baca */
+    }
+
+    .font-hand {
+        font-family: 'Courier New', Courier, monospace; 
+        letter-spacing: -0.05em;
+        color: var(--text-muted);
+    }
+
+    /* Efek Kertas/Foto */
+    .paper-photo {
+        background: #FFFDF9;
+        padding: 12px;
+        padding-bottom: 40px;
+        box-shadow: 0 4px 15px rgba(67, 56, 53, 0.08);
+        border: 1px solid var(--border-soft);
+        transition: transform 0.5s ease;
+    }
+    .paper-photo:hover {
+        transform: scale(1.02) rotate(0deg) !important;
+        z-index: 10;
+    }
+
+    /* Efek Selotip (Tape) */
+    .tape-strip {
+        position: absolute;
+        width: 100px;
+        height: 30px;
+        background-color: rgba(255, 255, 255, 0.4);
+        box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+        backdrop-filter: blur(2px);
+        transform: rotate(-5deg);
+        z-index: 20;
+        border-left: 1px dashed rgba(0,0,0,0.1);
+        border-right: 1px dashed rgba(0,0,0,0.1);
+    }
     
-    <!-- Hero Image -->
-    <div class="lg:absolute lg:inset-y-0 lg:right-0 lg:w-1/2">
-        <div class="relative h-56 w-full sm:h-72 md:h-96 lg:h-full">
-            <img class="absolute inset-0 w-full h-full object-cover" src="https://images.unsplash.com/photo-1596451190630-186aff535bf2?ixlib=rb-1.2.1&auto=format&fit=crop&w=1350&q=80" alt="Aesthetic Tumbler Lifestyle">
-            <div class="absolute inset-0 bg-gradient-to-l from-transparent to-white/20"></div>
-        </div>
-    </div>
-</div>
+    /* Tombol Sapa Admin Custom */
+    .btn-contact {
+        display: inline-flex;
+        align-items: center;
+        gap: 10px;
+        padding: 12px 32px;
+        border: 1px solid #433835;
+        color: #433835;
+        border-radius: 4px;
+        transition: all 0.3s;
+        cursor: pointer;
+    }
+    .btn-contact:hover {
+        background-color: #E5E0D6;
+        transform: translateY(-2px);
+    }
+</style>
 
-<!-- Section 2: The Philosophy (Storytelling) -->
-<div id="our-journey" class="py-24 bg-pink-50 relative overflow-hidden">
-    <!-- Decorative Blobs -->
-    <div class="absolute top-0 left-0 -ml-20 -mt-20 w-80 h-80 rounded-full bg-white opacity-40 blur-3xl"></div>
-    <div class="absolute bottom-0 right-0 -mr-20 -mb-20 w-96 h-96 rounded-full bg-purple-100 opacity-40 blur-3xl"></div>
+<!-- SECTION 1: INTRO (Overlap Layout - Dynamic Images) -->
+<div class="relative overflow-hidden py-24 lg:py-32">
+    <!-- Abstract BG -->
+    <div class="absolute top-0 right-0 w-3/4 h-full bg-[#F5F2EA] rounded-l-[100px] -z-10 transform translate-x-20"></div>
 
-    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative z-10">
-        <div class="lg:text-center mb-16">
-            <h2 class="text-primary font-bold tracking-wide uppercase text-sm">Filosofi Kami</h2>
-            <p class="mt-2 text-3xl leading-8 font-extrabold tracking-tight text-gray-900 font-serif sm:text-4xl">
-                Mengapa Harus "Aesthetic"?
-            </p>
-        </div>
-
-        <div class="grid grid-cols-1 md:grid-cols-2 gap-16 items-center">
-            <div class="prose prose-lg text-gray-500">
-                <p class="mb-6">
-                    Pernahkah Anda menerima souvenir yang akhirnya hanya tersimpan di gudang? Kami pernah. Dan itu menyedihkan.
-                </p>
-                <p class="mb-6">
-                    Itulah mengapa <strong>Septika</strong> lahir. Kami tidak ingin hanya menjual tumbler atau souvenir massal. Kami ingin menciptakan <em>karya seni fungsional</em>. Bagi kami, "Aesthetic" bukan hanya soal visual yang cantik di Instagram, tapi soal perasaan hangat saat melihat dan menggunakannya.
-                </p>
-                <blockquote class="border-l-4 border-primary pl-4 italic text-gray-700 font-serif text-xl my-8">
-                    "Sebuah tumbler bukan hanya tempat air, ia adalah teman di meja kerja, pendamping saat perjalanan, dan pengingat akan momen spesial."
-                </blockquote>
-                <p>
-                    Setiap desain dikurasi dengan hati-hati. Setiap cetakan diperiksa detailnya. Kami ingin ketika tamu Anda menerimanya, mereka tersenyum dan berkata, <em>"Wah, ini cantik sekali."</em>
-                </p>
-            </div>
+    <div class="max-w-7xl mx-auto px-6 lg:px-8">
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-16 items-center">
             
-            <div class="relative">
-                <div class="absolute inset-0 bg-primary transform rotate-3 rounded-3xl opacity-20 blur-lg"></div>
-                <img src="https://images.unsplash.com/photo-1577937927133-66ef06acdf18?ixlib=rb-1.2.1&auto=format&fit=crop&w=900&q=80" alt="Crafting Process" class="relative rounded-3xl shadow-2xl transform -rotate-2 hover:rotate-0 transition duration-500 cursor-pointer">
+            <!-- Text (Left) -->
+            <div class="order-2 lg:order-1 relative">
+                <span class="font-hand text-xs font-bold tracking-widest text-[#D4808D] mb-4 block">/// CHAPTER 01</span>
                 
-                <!-- Floating Card -->
-                <div class="absolute -bottom-10 -left-10 bg-white p-6 rounded-2xl shadow-xl max-w-xs border border-pink-100 hidden md:block animate-float">
-                    <div class="flex items-center gap-4">
-                        <div class="bg-green-100 p-3 rounded-full text-green-600">
-                            <i class="fas fa-leaf text-2xl"></i>
-                        </div>
-                        <div>
-                            <p class="font-bold text-gray-900">Eco-Friendly</p>
-                            <p class="text-xs text-gray-500">Mengurangi sampah plastik dengan gaya.</p>
-                        </div>
+                <h1 class="text-5xl lg:text-7xl font-serif font-bold text-[#433835] leading-[1.1] mb-8">
+                    <?= $aboutTitle ?>
+                </h1>
+                
+                <div class="prose prose-lg text-[#8C8279] font-light border-l-2 border-[#D4808D] pl-6">
+                    <p><?= $aboutDesc ?></p>
+                </div>
+
+                <!-- Signature / Small Note -->
+                <div class="mt-12 flex items-center gap-4">
+                    <div class="h-px w-12 bg-[#433835]"></div>
+                    <p class="font-hand text-sm italic">Ditulis dengan cinta, <?= date('Y') ?>.</p>
+                </div>
+            </div>
+
+            <!-- Image (Right) - Scrapbook Style - Dynamic Sources -->
+            <div class="order-1 lg:order-2 relative h-[500px] w-full flex items-center justify-center">
+                <!-- Foto 1 (Miring Kiri) - Dynamic -->
+                <div class="absolute top-0 left-4 w-64 paper-photo transform -rotate-6 z-10">
+                    <div class="tape-strip -top-4 left-1/2 -translate-x-1/2"></div>
+                    <img src="<?= $img1 ?>" class="w-full aspect-[3/4] object-cover grayscale-[20%] sepia-[10%]">
+                    <p class="font-hand text-[10px] text-center mt-3 text-[#A89F91]">fig 1. studio corner</p>
+                </div>
+
+                <!-- Foto 2 (Miring Kanan - Overlap) - Dynamic -->
+                <div class="absolute bottom-0 right-4 w-60 paper-photo transform rotate-3 z-20 bg-white">
+                    <div class="tape-strip -top-3 left-10 rotate-12"></div>
+                    <img src="<?= $img2 ?>" class="w-full aspect-square object-cover grayscale-[10%]">
+                    <p class="font-hand text-[10px] text-center mt-3 text-[#A89F91]">fig 2. detail matters</p>
+                </div>
+                
+                <!-- Decorative Circle -->
+                <div class="absolute top-1/2 left-1/2 transform -translate-x-1/2 -translate-y-1/2 w-96 h-96 border border-[#E5E0D6] rounded-full -z-10 animate-spin-slow" style="animation-duration: 30s;"></div>
+            </div>
+
+        </div>
+    </div>
+</div>
+
+<!-- SECTION 2: THE STORY (Text Heavy but Readable) -->
+<div class="py-24 bg-[#FFFDF9] border-t border-b border-[#E5E0D6] relative">
+    <div class="max-w-4xl mx-auto px-6 text-center lg:text-left">
+        <div class="flex flex-col lg:flex-row gap-12 items-start">
+            
+            <div class="lg:w-1/3 sticky top-24">
+                <h2 class="text-4xl font-serif text-[#433835] mb-2">Sebuah Cerita.</h2>
+                <p class="font-hand text-xs text-[#A89F91]">Tentang bagaimana kami memulai.</p>
+                <div class="mt-8 hidden lg:block">
+                    <i class="fas fa-asterisk text-4xl text-[#E5E0D6] animate-spin-slow"></i>
+                </div>
+            </div>
+
+            <div class="lg:w-2/3">
+                <div class="space-y-6 text-[#5C504D] text-lg font-light leading-loose">
+                    <?= $aboutStory ?>
+                </div>
+                
+                <!-- Polaroid Gallery Inline - Dynamic Sources -->
+                <div class="mt-12 grid grid-cols-2 gap-4">
+                    <div class="bg-[#F2EFE5] p-2 rotate-2 shadow-sm transform transition hover:scale-105 duration-300">
+                        <img src="<?= $gallery1 ?>" class="w-full h-32 object-cover">
+                    </div>
+                    <div class="bg-[#F2EFE5] p-2 -rotate-1 shadow-sm mt-8 transform transition hover:scale-105 duration-300">
+                        <img src="<?= $gallery2 ?>" class="w-full h-32 object-cover">
                     </div>
                 </div>
+            </div>
+
+        </div>
+    </div>
+</div>
+
+<!-- SECTION 3: VALUES (Sticky Notes Style) -->
+<div class="py-24 bg-[#F9F7F2]">
+    <div class="max-w-7xl mx-auto px-6">
+        <div class="text-center mb-16">
+            <h2 class="text-3xl font-serif text-[#433835]">Janji Kecil Kami</h2>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-8">
+            <!-- Note 1 -->
+            <div class="bg-[#FFFDF9] p-8 shadow-[4px_4px_0px_0px_rgba(229,224,214,1)] border border-[#E5E0D6] hover:-translate-y-1 transition duration-300">
+                <div class="w-10 h-10 bg-[#F2EFE5] rounded-full flex items-center justify-center text-[#D4808D] mb-6">
+                    <i class="fas fa-heart"></i>
+                </div>
+                <h3 class="font-serif text-xl text-[#433835] mb-3">Ketulusan</h3>
+                <p class="text-sm text-[#8C8279] font-hand">Kami tidak membuat asal jadi. Setiap pesanan dikerjakan seolah untuk diri kami sendiri.</p>
+            </div>
+
+            <!-- Note 2 -->
+            <div class="bg-[#FFFDF9] p-8 shadow-[4px_4px_0px_0px_rgba(212,128,141,0.2)] border border-[#E5E0D6] hover:-translate-y-1 transition duration-300 md:mt-8">
+                <div class="w-10 h-10 bg-[#F2EFE5] rounded-full flex items-center justify-center text-[#A89F91] mb-6">
+                    <i class="fas fa-check"></i>
+                </div>
+                <h3 class="font-serif text-xl text-[#433835] mb-3">Kualitas</h3>
+                <p class="text-sm text-[#8C8279] font-hand">Bukan sekadar cetak. Kami memastikan detail tajam, warna pas, dan material awet.</p>
+            </div>
+
+            <!-- Note 3 -->
+            <div class="bg-[#FFFDF9] p-8 shadow-[4px_4px_0px_0px_rgba(229,224,214,1)] border border-[#E5E0D6] hover:-translate-y-1 transition duration-300">
+                <div class="w-10 h-10 bg-[#F2EFE5] rounded-full flex items-center justify-center text-[#D4808D] mb-6">
+                    <i class="fas fa-clock"></i>
+                </div>
+                <h3 class="font-serif text-xl text-[#433835] mb-3">Tepat Waktu</h3>
+                <p class="text-sm text-[#8C8279] font-hand">Kami menghargai momen spesialmu. Keterlambatan bukan opsi bagi kami.</p>
             </div>
         </div>
     </div>
 </div>
 
-<!-- Section 3: The Tumbler Focus -->
-<div class="py-24 bg-white">
-    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div class="grid grid-cols-1 lg:grid-cols-2 gap-12 items-center">
-            <!-- Image Grid -->
-            <div class="grid grid-cols-2 gap-4">
-                <img src="https://images.unsplash.com/photo-1602143407151-11115cd4e69b?ixlib=rb-1.2.1&auto=format&fit=crop&w=500&q=80" class="rounded-2xl shadow-lg w-full h-64 object-cover transform translate-y-8">
-                <img src="https://images.unsplash.com/photo-1543163521-1bf539c55dd2?ixlib=rb-1.2.1&auto=format&fit=crop&w=500&q=80" class="rounded-2xl shadow-lg w-full h-64 object-cover">
-            </div>
+<!-- SECTION 4: FOUNDER LETTER (Personal Touch) -->
+<div class="py-24 bg-[#433835] text-[#F9F7F2] relative overflow-hidden">
+    <!-- Texture overlay -->
+    <div class="absolute inset-0 opacity-5" style="background-image: url('https://www.transparenttextures.com/patterns/stardust.png');"></div>
+    
+    <div class="max-w-3xl mx-auto px-6 relative z-10 text-center">
+        <i class="fas fa-quote-left text-4xl text-[#A89F91] mb-8 opacity-50"></i>
+        
+        <h3 class="text-2xl md:text-3xl font-serif leading-relaxed italic font-light mb-10 text-[#F2EFE5]">
+            "<?= $founderQuote ?>"
+        </h3>
 
-            <!-- Content -->
+        <div class="flex flex-col items-center gap-4">
+            <!-- Dynamic Founder Image -->
+            <div class="w-16 h-16 rounded-full border-2 border-[#A89F91] p-1">
+                <img src="<?= $founderImg ?>" class="w-full h-full rounded-full object-cover grayscale">
+            </div>
             <div>
-                <h2 class="text-3xl font-serif font-bold text-gray-900 mb-6">Spesialis Tumbler Premium</h2>
-                <div class="space-y-6">
-                    <div class="flex items-start gap-4">
-                        <div class="flex-shrink-0 w-12 h-12 bg-pink-100 rounded-xl flex items-center justify-center text-primary text-xl shadow-sm">
-                            <i class="fas fa-temperature-high"></i>
-                        </div>
-                        <div>
-                            <h3 class="text-lg font-bold text-gray-900">Tahan Panas & Dingin</h3>
-                            <p class="text-gray-500 text-sm mt-1">Menggunakan teknologi Double Wall Vacuum Insulation yang menjaga suhu minuman favoritmu hingga 12 jam.</p>
-                        </div>
-                    </div>
+                <p class="font-hand font-bold text-lg tracking-widest uppercase"><?= $founderName ?></p>
+                <p class="text-xs text-[#A89F91]">Founder & Creative</p>
+            </div>
+        </div>
+    </div>
+</div>
 
-                    <div class="flex items-start gap-4">
-                        <div class="flex-shrink-0 w-12 h-12 bg-pink-100 rounded-xl flex items-center justify-center text-primary text-xl shadow-sm">
-                            <i class="fas fa-paint-brush"></i>
-                        </div>
-                        <div>
-                            <h3 class="text-lg font-bold text-gray-900">UV Print Technology</h3>
-                            <p class="text-gray-500 text-sm mt-1">Hasil cetak desain yang tajam, detail, timbul, dan tidak mudah pudar. Bukan sekadar stiker.</p>
-                        </div>
-                    </div>
+<!-- SECTION 5: CTA (Updated Logic) -->
+<div class="py-20 text-center bg-[#F9F7F2]">
+    <p class="font-hand text-[#8C8279] text-xs mb-4">SUDAH KENAL KAMI?</p>
+    <h2 class="text-3xl font-serif text-[#433835] mb-8">Sekarang giliran kami mengenalmu.</h2>
+    <div class="flex justify-center gap-4">
+        <a href="<?= BASE_URL ?>/products" class="px-8 py-3 bg-[#433835] text-[#F9F7F2] rounded hover:bg-[#5C504D] transition shadow-md">
+            Lihat Katalog
+        </a>
+        
+        <!-- NEW SAPA ADMIN BUTTON: Font Awesome Only, No Emoji, with JS Action -->
+        <button onclick="contactAdminModal()" class="btn-contact">
+            <i class="fab fa-whatsapp text-xl"></i>
+            <span>Hubungi Admin</span>
+        </button>
+    </div>
+</div>
 
-                    <div class="flex items-start gap-4">
-                        <div class="flex-shrink-0 w-12 h-12 bg-pink-100 rounded-xl flex items-center justify-center text-primary text-xl shadow-sm">
-                            <i class="fas fa-gem"></i>
+<!-- SCRIPT: Admin Contact Routing Logic -->
+<script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+<script>
+    // Load Admin Data dari PHP
+    const adminData = <?= $adminData ?>;
+
+    function contactAdminModal() {
+        // Cek jika nomor admin belum disetting
+        if(!adminData.admin1.phone && !adminData.admin2.phone) {
+            Swal.fire({
+                icon: 'info',
+                title: 'Maaf',
+                text: 'Kontak admin belum tersedia saat ini.',
+                confirmButtonColor: '#433835'
+            });
+            return;
+        }
+
+        // Jika hanya ada 1 admin, langsung redirect
+        if(adminData.admin1.phone && !adminData.admin2.phone) {
+            window.open(`https://wa.me/${adminData.admin1.phone}`, '_blank');
+            return;
+        }
+
+        // Jika ada 2 admin, munculkan pilihan
+        Swal.fire({
+            title: 'Sapa Admin Septika',
+            html: `
+                <p class="text-sm text-gray-500 mb-6">Pilih admin yang ingin kamu hubungi:</p>
+                <div class="grid grid-cols-1 gap-3">
+                    <a href="https://wa.me/${adminData.admin1.phone}" target="_blank" class="flex items-center gap-4 p-4 border rounded-lg hover:bg-green-50 hover:border-green-200 transition group text-left">
+                        <div class="w-10 h-10 bg-green-100 rounded-full flex items-center justify-center text-green-600 group-hover:scale-110 transition">
+                            <i class="fas fa-headset"></i>
                         </div>
                         <div>
-                            <h3 class="text-lg font-bold text-gray-900">Desain Eksklusif</h3>
-                            <p class="text-gray-500 text-sm mt-1">Tim desain kami siap membantu mewujudkan visual impianmu, dari minimalis hingga floral yang rumit.</p>
+                            <div class="font-bold text-gray-800">${adminData.admin1.name}</div>
+                            <div class="text-xs text-gray-500">Tanya Produk & Pemesanan</div>
                         </div>
-                    </div>
+                        <i class="fas fa-chevron-right ml-auto text-gray-300"></i>
+                    </a>
+
+                    <a href="https://wa.me/${adminData.admin2.phone}" target="_blank" class="flex items-center gap-4 p-4 border rounded-lg hover:bg-blue-50 hover:border-blue-200 transition group text-left">
+                        <div class="w-10 h-10 bg-blue-100 rounded-full flex items-center justify-center text-blue-600 group-hover:scale-110 transition">
+                            <i class="fas fa-exclamation-circle"></i>
+                        </div>
+                        <div>
+                            <div class="font-bold text-gray-800">${adminData.admin2.name}</div>
+                            <div class="text-xs text-gray-500">Komplain & Bantuan</div>
+                        </div>
+                        <i class="fas fa-chevron-right ml-auto text-gray-300"></i>
+                    </a>
                 </div>
-            </div>
-        </div>
-    </div>
-</div>
-
-<!-- Section 4: Team / Founder Note -->
-<div class="bg-gradient-to-r from-primary to-pink-600 py-16 text-white relative overflow-hidden">
-    <div class="absolute inset-0 bg-pattern opacity-10" style="background-image: url('https://www.transparenttextures.com/patterns/cubes.png');"></div>
-    <div class="max-w-4xl mx-auto px-4 text-center relative z-10">
-        <i class="fas fa-quote-left text-4xl text-pink-300 mb-6"></i>
-        <h2 class="text-2xl md:text-3xl font-serif font-medium leading-relaxed italic mb-8">
-            "Kami tidak mengirimkan paket, kami mengirimkan kebahagiaan. Setiap kotak yang keluar dari studio kami telah melalui proses quality control dengan standar 'apakah saya akan bahagia jika menerima ini?'."
-        </h2>
-        <div class="flex items-center justify-center gap-4">
-            <div class="w-16 h-16 bg-white rounded-full p-1">
-                <img src="https://source.unsplash.com/random/100x100/?woman,smile" alt="Founder" class="w-full h-full rounded-full object-cover grayscale">
-            </div>
-            <div class="text-left">
-                <p class="font-bold text-lg">Septika</p>
-                <p class="text-pink-200 text-sm">Founder & Creative Director</p>
-            </div>
-        </div>
-    </div>
-</div>
-
-<!-- Section 5: CTA -->
-<div class="py-20 bg-white text-center">
-    <div class="max-w-3xl mx-auto px-4">
-        <h2 class="text-3xl font-bold text-gray-900 font-serif mb-6">Siap Mengukir Kenangan?</h2>
-        <p class="text-gray-500 mb-8 text-lg">Konsultasikan kebutuhan souvenir acaramu sekarang. Gratis desain preview untuk pemesanan hari ini.</p>
-        <div class="flex flex-col sm:flex-row gap-4 justify-center">
-            <a href="<?= BASE_URL ?>/products" class="btn-aesthetic bg-primary text-white px-8 py-4 rounded-full font-bold shadow-lg shadow-pink-200 hover:bg-pink-700 transition">
-                <i class="fas fa-shopping-bag mr-2"></i> Lihat Katalog
-            </a>
-            <a href="https://wa.me/<?= getSetting('contact_phone') ?>" target="_blank" class="btn-aesthetic bg-white border-2 border-primary text-primary px-8 py-4 rounded-full font-bold hover:bg-pink-50 transition">
-                <i class="fab fa-whatsapp mr-2"></i> Chat WhatsApp
-            </a>
-        </div>
-    </div>
-</div>
+            `,
+            showConfirmButton: false,
+            showCloseButton: true,
+            background: '#fff',
+            customClass: {
+                popup: 'rounded-xl shadow-xl'
+            }
+        });
+    }
+</script>
 
 <?php renderFooter(); ?>

@@ -1,0 +1,21 @@
+Options -Indexes
+RewriteEngine On
+RewriteBase /septika/
+
+# --- ATURAN PERTAMA (WHITELIST) ---
+# Jangan otak-atik folder ini. Biarkan mereka berjalan sendiri.
+# Tambahkan 'api' dan 'admin' di sini.
+RewriteRule ^(uploads|assets|api|admin)/ - [L]
+
+# --- ATURAN KEDUA (KEAMANAN) ---
+RewriteRule ^(system|config|functions|partials)/ - [F,L]
+
+# --- ATURAN KETIGA (FILE ASLI) ---
+# Jika file/folder fisik ada, akses langsung (jangan di-rewrite ke index.php)
+RewriteCond %{REQUEST_FILENAME} -f
+RewriteCond %{REQUEST_FILENAME} -d
+RewriteRule ^ - [L]
+
+# --- ATURAN TERAKHIR (ROUTING WEB UTAMA) ---
+# Sisanya baru diarahkan ke index.php
+RewriteRule ^(.*)$ index.php?route=$1 [QSA,L]

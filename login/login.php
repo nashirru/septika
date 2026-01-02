@@ -19,25 +19,25 @@ if (isset($_SESSION['user'])) {
 
 // Logic Proses Login
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['login'])) {
-    $username = $_POST['username'];
+    // Variabel ini sekarang bisa berisi Username ATAU Email
+    $identifier = $_POST['username']; 
     $password = $_POST['password'];
 
-    if (loginUser($username, $password)) {
+    if (loginUser($identifier, $password)) {
         if (isAdmin()) {
             redirect('/admin');
         } else {
-            // --- FIX: Cek Redirect Back ---
+            // --- Cek Redirect Back ---
             if (isset($_SESSION['login_redirect'])) {
                 $target = $_SESSION['login_redirect'];
-                unset($_SESSION['login_redirect']); // Hapus session agar tidak redirect terus menerus
-                redirect($target); // Redirect ke halaman asal (misal: checkout)
+                unset($_SESSION['login_redirect']); 
+                redirect($target);
             } else {
                 redirect('/home');
             }
-            // -----------------------------
         }
     } else {
-        setFlash('Username atau Password salah!', 'error');
+        setFlash('Username/Email atau Password salah!', 'error');
     }
 }
 
@@ -60,16 +60,16 @@ $siteName = defined('APP_NAME') ? APP_NAME : 'Septika';
     <div class="relative w-full max-w-md px-6">
         <div class="text-center mb-8">
             <h1 class="font-serif text-4xl font-bold text-primary mb-2">Admin / Member</h1>
-            <p class="text-gray-500 text-sm">Silakan login untuk melanjutkan.</p>
+            <p class="text-gray-500 text-sm">Masuk menggunakan Username atau Email.</p>
         </div>
 
-        <div class="bg-white/80 backdrop-blur-lg rounded-3xl shadow-xl border border-white/50 p-8">
+        <div class="bg-white/80 backdrop-blur-lg rounded-3xl shadow-xl border border-white/50 p-8 aesthetic-shadow">
             <?php 
             if (function_exists('getFlash')):
                 $flash = getFlash();
                 if ($flash): 
                 ?>
-                    <div class="mb-6 p-4 rounded-xl text-sm font-medium text-center <?= $flash['type'] == 'success' ? 'bg-green-100 text-green-700' : 'bg-red-100 text-red-600' ?>">
+                    <div class="mb-6 p-4 rounded-xl text-sm font-medium text-center animate-pulse <?= $flash['type'] == 'success' ? 'bg-green-100 text-green-700' : 'bg-red-100 text-red-600' ?>">
                         <?= $flash['msg'] ?>
                     </div>
                 <?php endif; 
@@ -77,19 +77,27 @@ $siteName = defined('APP_NAME') ? APP_NAME : 'Septika';
             ?>
 
             <form method="POST" action="" class="space-y-6">
+                <!-- UPDATE: Label dan Placeholder -->
                 <div>
-                    <label class="block text-sm font-medium text-gray-700 mb-2">Username</label>
-                    <input type="text" name="username" required class="block w-full px-4 py-3 border border-gray-200 rounded-xl focus:ring-2 focus:ring-primary focus:outline-none transition bg-white/50">
+                    <label class="block text-sm font-medium text-gray-700 mb-2">Username / Email</label>
+                    <input type="text" name="username" required 
+                        class="block w-full px-4 py-3 border border-gray-200 rounded-xl focus:ring-2 focus:ring-primary focus:outline-none transition bg-white/50" 
+                        placeholder="Masukkan Username atau Email Anda">
                 </div>
+                
                 <div>
                     <label class="block text-sm font-medium text-gray-700 mb-2">Password</label>
-                    <input type="password" name="password" required class="block w-full px-4 py-3 border border-gray-200 rounded-xl focus:ring-2 focus:ring-primary focus:outline-none transition bg-white/50">
+                    <input type="password" name="password" required 
+                        class="block w-full px-4 py-3 border border-gray-200 rounded-xl focus:ring-2 focus:ring-primary focus:outline-none transition bg-white/50" 
+                        placeholder="••••••••">
                 </div>
+                
                 <button type="submit" name="login" class="w-full py-3 px-4 rounded-xl shadow-lg text-sm font-bold text-white bg-primary hover:bg-pink-700 transition transform hover:-translate-y-1">
                     Sign In
                 </button>
+                
                 <div class="text-center mt-4">
-                    <a href="<?= BASE_URL ?>/register" class="text-sm text-primary hover:underline">Belum punya akun? Daftar</a>
+                    <a href="<?= BASE_URL ?>/register" class="text-sm text-primary hover:underline font-medium">Belum punya akun? Daftar</a>
                 </div>
             </form>
         </div>
@@ -104,6 +112,7 @@ $siteName = defined('APP_NAME') ? APP_NAME : 'Septika';
         }
         .animate-blob { animation: blob 7s infinite; }
         .animation-delay-2000 { animation-delay: 2s; }
+        .aesthetic-shadow { box-shadow: 0 10px 30px -10px rgba(236, 72, 153, 0.3); }
     </style>
 </body>
 </html>

@@ -1,10 +1,19 @@
 <?php
 // pages/cart/cart.php
 
+// 1. Logic Hapus Item
 if (isset($_GET['action']) && $_GET['action'] == 'remove' && isset($_GET['id'])) {
     removeFromCart($_GET['id']);
     setFlash("Item dihapus dari keranjang.", "success");
     redirect('/cart');
+}
+
+// 2. NEW: Logic Smart Checkout Redirect
+// Handler ini akan dijalankan saat tombol "Checkout Sekarang" diklik
+if (isset($_GET['action']) && $_GET['action'] == 'checkout') {
+    // UPDATE: HAPUS pengecekan if (!isset($_SESSION['user']))
+    // Langsung alihkan ke checkout, karena checkout.php sekarang sudah support Guest Mode
+    redirect('/checkout');
 }
 
 renderHeader('Keranjang Belanja');
@@ -127,7 +136,8 @@ $total = getCartTotal();
                         <span><?= formatRupiah($total) ?></span>
                     </div>
                     
-                    <a href="<?= BASE_URL ?>/checkout" class="btn-aesthetic block w-full bg-primary text-white text-center py-3 rounded-xl font-bold shadow-lg shadow-pink-200 hover:bg-pink-700 transition flex items-center justify-center gap-2">
+                    <!-- FIX: Link langsung ke logic action=checkout tanpa proteksi login -->
+                    <a href="<?= BASE_URL ?>/cart?action=checkout" class="btn-aesthetic block w-full bg-primary text-white text-center py-3 rounded-xl font-bold shadow-lg shadow-pink-200 hover:bg-pink-700 transition flex items-center justify-center gap-2">
                         <i class="fas fa-check-circle"></i> Checkout Sekarang
                     </a>
                     <p class="text-xs text-center text-gray-400 mt-4 flex items-center justify-center gap-1">

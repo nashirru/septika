@@ -37,13 +37,16 @@ class System {
             case 'payment-error': return 'pages/payment/error.php';
             case 'payment-notification': return 'pages/payment/notification.php';
 
-            // Admin Routes
+            // Admin Routes - Main
             case 'admin': return 'admin/dashboard.php';
-            case 'admin-products': return 'admin/products/products.php';
             case 'admin-settings': return 'admin/settings/settings.php';
-            case 'admin-orders': return 'admin/orders/orders.php';
             
-            // --- NEW: ROUTE CETAK RESI ---
+            // Admin Routes - Features (Folder Terpisah)
+            case 'admin-products': return 'admin/products/products.php';       // Produk
+            case 'admin-hero': return 'admin/hero/hero.php';                   // Hero Image Slider
+            case 'admin-testimonials': return 'admin/testimonials/testimonials.php'; // Testimoni
+            case 'admin-contacts': return 'admin/contacts/contacts.php';       // Kontak WA Admin
+            case 'admin-orders': return 'admin/orders/orders.php';             // Orderan
             case 'admin-print-resi': return 'admin/orders/print_resi.php';
 
             // Auth Routes
